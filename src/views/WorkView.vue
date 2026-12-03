@@ -391,13 +391,13 @@ async function removeDay() {
                 <span v-if="showsDates(r) || showsProgress(r)" class="mt-2 flex items-baseline justify-between gap-3 text-xs text-muted">
                   <span v-if="!r.start && !r.end && r.status === 'todo'">尚未開始</span>
                   <span v-else-if="showsDates(r)">{{ formatFuzzy(r.start, '未填開始') }} → {{ formatFuzzy(r.end, r.status === 'doing' ? '進行中' : '未填結束') }}<template v-if="r.end && formatSpan(r.start, r.end)">（{{ formatSpan(r.start, r.end) }}）</template></span>
-                  <span v-if="showsProgress(r)" class="ml-auto shrink-0 font-semibold">{{ progressText(r.progress) }}</span>
+                  <span v-if="showsProgress(r)" class="ml-auto shrink-0 font-semibold [word-spacing:-1.5px]">{{ progressText(r.progress) }}</span>
                 </span>
               </span>
             </button>
             <!-- progress sits inside the round it belongs to: - / + change it right away, tapping the number types one in -->
             <div v-if="r.id === latest_?.id" class="-mb-1.5 flex items-center gap-3">
-              <button class="shrink-0 text-sm font-semibold" @click="openProgress">{{ progressText(r.progress) }}</button>
+              <button class="shrink-0 text-sm font-semibold [word-spacing:-1.5px]" @click="openProgress">{{ progressText(r.progress) }}</button>
               <button class="flex min-w-0 flex-1 items-center self-stretch py-2.5" aria-label="輸入進度" @click="openProgress"><span v-if="!r.progress.infinite" class="h-1.5 w-full overflow-hidden rounded-full bg-line"><span class="block h-full bg-primary" :style="{ width: `${progressRatio(r.progress) * 100}%` }" /></span></button>
               <button class="icon-btn size-9 border-0 disabled:opacity-30" :disabled="r.progress.current <= 0" aria-label="減一" @click="nudge(-1)"><Minus :size="16" /></button>
               <button class="icon-btn size-9 border-0 disabled:opacity-30" :disabled="r.progress.current >= topOf(r.progress)" aria-label="加一" @click="nudge(1)"><Plus :size="16" /></button>

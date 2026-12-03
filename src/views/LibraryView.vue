@@ -378,7 +378,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
                 <div v-if="progressRatio(record.progress)" class="h-1 max-w-44 min-w-0 flex-1 overflow-hidden rounded-full bg-line">
                   <div class="h-full rounded-full" :class="record.status === 'paused' ? 'bg-warn' : 'bg-primary'" :style="{ width: `${progressRatio(record.progress) * 100}%` }" />
                 </div>
-                <span class="shrink-0">{{ progressText(record.progress) }}</span>
+                <span class="shrink-0 [word-spacing:-1.5px]">{{ progressText(record.progress) }}</span>
               </div>
             </div>
             <div class="flex shrink-0 flex-col items-end gap-1.5 text-xs">
