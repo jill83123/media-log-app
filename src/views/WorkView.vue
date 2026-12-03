@@ -50,6 +50,7 @@ const tags = computed(() => {
 })
 const series = computed(() => data.series.find((s) => s.id === work.value?.seriesId))
 const coverUrl = useCover(() => work.value?.cover)
+const coverOpen = ref(false)
 
 /** the header shows the score of the newest round that has one; with none yet it offers to rate the newest round */
 const scored = computed(() => [...rounds.value].reverse().find((r) => r.rating != null) ?? latest_.value)
@@ -347,7 +348,13 @@ async function removeDay() {
     </PageHeader>
 
     <div class="mb-4 flex gap-4">
-      <WorkCover :src="work.cover" :title="work.title" class="h-40 w-28 shrink-0 shadow-sm" />
+      <button v-if="coverUrl" type="button" class="shrink-0 rounded-lg active:scale-[0.98]" aria-label="放大封面" @click="coverOpen = true">
+        <WorkCover :src="work.cover" :title="work.title" class="h-40 w-28 shadow-sm" />
+      </button>
+      <WorkCover v-else :src="work.cover" :title="work.title" class="h-40 w-28 shrink-0 shadow-sm" />
+      <PopupDialog v-model="coverOpen" no-focus>
+        <img :src="coverUrl" class="max-h-full max-w-full rounded-xl object-contain shadow-lg" alt="" referrerpolicy="no-referrer" @click="coverOpen = false" />
+      </PopupDialog>
       <div class="min-w-0 flex-1 self-end">
         <p class="mb-0.5 text-xs font-semibold text-muted">{{ typeLabel(work.type) }}</p>
         <h1 class="text-lg leading-snug font-bold">{{ work.title }}</h1>
