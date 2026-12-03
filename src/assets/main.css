@@ -68,6 +68,8 @@ body {
   font-family: var(--font-sans);
   /* Zev Hei TC: IDSP = extra spacing between Chinese characters, in 1/1000 em (0 = none, 20 = 2%); width stays at the default 100% */
   font-variation-settings: 'IDSP' 0;
+  /* site-wide tracking, so Latin text is not cramped (also applies to Chinese; form controls inherit it via preflight) */
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
   /* scrolling only: no double-tap or pinch zoom by accident */
