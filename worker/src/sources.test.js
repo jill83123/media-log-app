@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerDetail, parseBookWalker, parseKingstone, detail } from './sources.js'
+import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerDetail, parseBookWalker, parseKingstone, detail, upgradeKingstoneCover, upgradeBookWalkerCover } from './sources.js'
 
 describe('Bangumi', () => {
   it('maps a subject to a result', () => {
@@ -102,6 +102,15 @@ describe('detail page', () => {
     expect(parseDetail('<meta property="og:image" content="http://x.com/a.jpg">').cover).toBe('https://x.com/a.jpg')
   })
 
+  it('upgrades Douban og:image thumbnails to large posters', () => {
+    expect(parseDetail('<meta property="og:image" content="https://img2.doubanio.com/view/photo/s_ratio_poster/public/p1.jpg">').cover).toBe(
+      'https://img2.doubanio.com/view/photo/l_ratio_poster/public/p1.jpg',
+    )
+    expect(parseDetail('<meta property="og:image" content="https://img1.doubanio.com/view/subject/m/public/s1.jpg">').cover).toBe(
+      'https://img1.doubanio.com/view/subject/l/public/s1.jpg',
+    )
+  })
+
   it('reads a high-resolution cover from a BOOK☆WALKER detail page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<meta property="og:image" content="http://taiwan-image.bookwalker.com.tw/product/140166/140166_1.jpg">')))
     await expect(detail('bookwalker', '140166', 'https://www.bookwalker.com.tw/product/140166')).resolves.toMatchObject({
@@ -109,11 +118,81 @@ describe('detail page', () => {
     })
   })
 
+  it('prefers BOOK☆WALKER zoom_big cover when present in detail HTML without extra HEAD requests', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response('<meta property="og:image" content="https://taiwan-image.bookwalker.com.tw/product/240792/240792_1.jpg"><img src="https://taiwan-image.bookwalker.com.tw/product/240792/zoom_big_240792.jpg">'),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(detail('bookwalker', '240792', 'https://www.bookwalker.com.tw/product/240792')).resolves.toMatchObject({
+      cover: 'https://taiwan-image.bookwalker.com.tw/product/240792/zoom_big_240792.jpg',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('upgrades BOOK☆WALKER cover to zoom_big via HEAD when not in HTML', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        if (init?.method === 'HEAD') {
+          return String(url).endsWith('zoom_big_240792.jpg')
+            ? new Response(null, { status: 200, headers: { 'Content-Type': 'image/jpeg' } })
+            : new Response(null, { status: 404 })
+        }
+        return new Response('<meta property="og:image" content="https://taiwan-image.bookwalker.com.tw/product/240792/240792_1.jpg">')
+      }),
+    )
+    await expect(detail('bookwalker', '240792', 'https://www.bookwalker.com.tw/product/240792')).resolves.toMatchObject({
+      cover: 'https://taiwan-image.bookwalker.com.tw/product/240792/zoom_big_240792.jpg',
+    })
+  })
+
+  it('keeps original BOOK☆WALKER cover when zoom_big is unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })))
+    await expect(upgradeBookWalkerCover('https://taiwan-image.bookwalker.com.tw/product/240792/240792_1.jpg')).resolves.toBe(
+      'https://taiwan-image.bookwalker.com.tw/product/240792/240792_1.jpg',
+    )
+  })
+
   it('reads a high-resolution cover from a 金石堂 detail page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<meta property="og:image" content="http://assets.kingstone.com.tw/book-large.jpg">')))
     await expect(detail('kingstone', '2018612690128', 'https://www.kingstone.com.tw/basic/2018612690128/')).resolves.toMatchObject({
       cover: 'https://assets.kingstone.com.tw/book-large.jpg',
     })
+  })
+
+  it('prefers Kingstone z.jpg when present in detail HTML without extra HEAD requests', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response('<meta property="og:image" content="https://cdn.kingstone.com.tw/book/images/product/20186/2018612690128/2018612690128m.jpg"><img data-zoom="https://cdn.kingstone.com.tw/book/images/product/20186/2018612690128/2018612690128z.jpg">'),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(detail('kingstone', '2018612690128', 'https://www.kingstone.com.tw/basic/2018612690128/')).resolves.toMatchObject({
+      cover: 'https://cdn.kingstone.com.tw/book/images/product/20186/2018612690128/2018612690128z.jpg',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('upgrades Kingstone m.jpg to b.jpg via HEAD when z.jpg is unavailable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        if (init?.method === 'HEAD') {
+          return String(url).endsWith('b.jpg')
+            ? new Response(null, { status: 200, headers: { 'Content-Type': 'image/jpeg' } })
+            : new Response(null, { status: 404 })
+        }
+        return new Response('<meta property="og:image" content="https://cdn.kingstone.com.tw/book/images/product/20186/2018612690128/2018612690128m.jpg">')
+      }),
+    )
+    await expect(detail('kingstone', '2018612690128', 'https://www.kingstone.com.tw/basic/2018612690128/')).resolves.toMatchObject({
+      cover: 'https://cdn.kingstone.com.tw/book/images/product/20186/2018612690128/2018612690128b.jpg',
+    })
+  })
+
+  it('falls back to original Kingstone cover when z.jpg and b.jpg are unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })))
+    await expect(upgradeKingstoneCover('https://cdn.kingstone.com.tw/book/images/product/20186/2018612690128/2018612690128m.jpg')).resolves.toBe(
+      'https://cdn.kingstone.com.tw/book/images/product/20186/2018612690128/2018612690128m.jpg',
+    )
   })
 })
 

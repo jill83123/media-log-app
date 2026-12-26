@@ -338,9 +338,46 @@ export function parseDetail(html) {
   }
   const og = (p) => decodeEntities(html.match(new RegExp(`<meta[^>]+property="og:${p}"[^>]+content="([^"]*)"`, 'i'))?.[1] ?? '')
   out.summary ??= og('description') || undefined
-  out.cover = https(og('image')) || undefined
+  const rawCover = https(og('image'))
+  out.cover = rawCover?.includes('doubanio.com')
+    ? rawCover.replace(/\/[sm]_ratio_poster\//, '/l_ratio_poster/').replace(/\/[sm]\/public\//, '/l/public/')
+    : rawCover || undefined
   out.isbn ??= html.match(/ISBN(?:13)?[：:\s]*(97[89]\d{10})/)?.[1]
   return out
+}
+
+const KINGSTONE_SIZE_RE = /^(.+[\d_])([smb])(\.(?:jpe?g|png|webp))([?#].*)?$/i
+const BOOKWALKER_COVER_RE = /^(.+\/product\/(\d+)\/)(?!zoom_big_)[^/?#]+(\.(?:jpe?g|png|webp))([?#].*)?$/i
+
+async function isImageUrl(url) {
+  try {
+    const res = await fetch(url, { method: 'HEAD', headers: { 'User-Agent': BROWSER_UA } })
+    return res.ok && (res.headers.get('Content-Type') ?? '').startsWith('image/')
+  } catch {
+    return false
+  }
+}
+
+/** Kingstone CDN serves s/m/b/z sizes; prefer z (zoom) then b (large) over the m/s thumbnail in og:image */
+export async function upgradeKingstoneCover(cover, html = '') {
+  const m = cover?.match(KINGSTONE_SIZE_RE)
+  if (!m) return cover
+  const [, prefix, size, ext, rest = ''] = m
+  const candidates = size.toLowerCase() === 'b' ? ['z'] : ['z', 'b']
+  for (const next of candidates) {
+    const url = `${prefix}${next}${ext}${rest}`
+    if (html.includes(url) || (await isImageUrl(url))) return url
+  }
+  return cover
+}
+
+/** BOOK☆WALKER product pages have zoom_big_{id}.jpg next to the preview button, larger than og:image ({id}_1.jpg) */
+export async function upgradeBookWalkerCover(cover, html = '') {
+  const m = cover?.match(BOOKWALKER_COVER_RE)
+  if (!m) return cover
+  const [, prefix, pid, ext, rest = ''] = m
+  const url = `${prefix}zoom_big_${pid}${ext}${rest}`
+  return html.includes(url) || (await isImageUrl(url)) ? url : cover
 }
 
 export async function detail(source, id, url) {
@@ -357,6 +394,9 @@ export async function detail(source, id, url) {
   }
   const u = new URL(url)
   if (!DETAIL_HOSTS.includes(u.hostname)) throw new Error('host not allowed')
-  const { creators, cover } = parseDetail(await (await get(u.href)).text())
+  const html = await (await get(u.href)).text()
+  const { creators, cover } = parseDetail(html)
+  if (source === 'kingstone' && cover) return { creators, cover: await upgradeKingstoneCover(cover, html) }
+  if (source === 'bookwalker' && cover) return { creators, cover: await upgradeBookWalkerCover(cover, html) }
   return { creators, cover }
 }
