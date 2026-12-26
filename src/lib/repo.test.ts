@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
-import { createRecord, createWork, logProgress, remove, removeRecord, setProgress, startNewRound } from './repo'
+import { createRecord, createWork, logProgress, progressLogId, remove, removeRecord, setProgress, startNewRound } from './repo'
+import { addDays, today } from './date'
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
@@ -52,5 +53,28 @@ describe('records', () => {
     const w = await createWork({ title: 'D', type: 'movie' })
     await remove('works', w.id)
     expect((await db.works.get(w.id))?.deleted).toBe(true)
+  })
+
+  it('starts a day range from the latest live entry, ignoring deleted ones', async () => {
+    const w = await createWork({ title: 'G', type: 'anime' })
+    const r = await createRecord(w.id, {
+      progress: { current: 2, total: 47, unit: '集', infinite: false },
+    })
+    const day = today()
+    await logProgress(r, 12, addDays(day, -3))
+    await db.progressLogs.put({
+      id: progressLogId(r.id, addDays(day, -1)),
+      updatedAt: Date.now(),
+      workId: r.workId,
+      recordId: r.id,
+      date: addDays(day, -1),
+      value: 15,
+      from: 12,
+      deleted: true,
+    })
+    await setProgress(r, 17)
+    const log = await db.progressLogs.get(progressLogId(r.id, day))
+    expect(log?.value).toBe(17)
+    expect(log?.from).toBe(12)
   })
 })
