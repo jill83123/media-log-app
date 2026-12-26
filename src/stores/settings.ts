@@ -6,6 +6,7 @@ import { uid } from '@/lib/id'
 import { themeById } from '@/lib/themes'
 import { WORKER_URL } from '@/lib/search'
 import { mergeRatings, setRatingLevels, type RatingLevel } from '@/lib/ratings'
+import { setRolloverHour } from '@/lib/date'
 
 export interface LocalSettings {
   theme: 'system' | 'light' | 'dark'
@@ -49,6 +50,8 @@ export interface LocalSettings {
   seriesDir: 'down' | 'up'
   /** the kind of work the works page was last showing; '' = all */
   libraryType: WorkType | ''
+  /** the hour (0–12) at which the app's day rolls over (04:00 by default); hours before it still count as the day before */
+  rolloverHour: number
 }
 
 const KEY = 'ml.settings'
@@ -77,6 +80,7 @@ const defaults: LocalSettings = {
   seriesDir: 'down',
   // the list starts on one type (the first built-in one) rather than everything mixed; 全部作品 is one tap away
   libraryType: 'anime',
+  rolloverHour: 4,
 }
 
 function read(): LocalSettings {
@@ -86,12 +90,15 @@ function read(): LocalSettings {
     if (saved.themeV !== 2) Object.assign(saved, { themeColor: 'brown', themeV: 2 })
     // the orders were once one pick each ('recent', 'ratingDesc'…): anything that is no longer one starts from the default
     if (!['time', 'rating', 'title'].includes(saved.librarySort)) delete saved.librarySort
-    if (!['time', 'custom', 'rating', 'name', 'count'].includes(saved.seriesSort)) delete saved.seriesSort
+    if (!['time', 'custom', 'rating', 'name', 'count'].includes(saved.seriesSort))
+      delete saved.seriesSort
     // the series list now starts on the time it was changed: once, an earlier default of the hand-made order is dropped
     if (saved.seriesSortV !== 2) {
       delete saved.seriesSort
       saved.seriesSortV = 2
     }
+    if (!Number.isInteger(saved.rolloverHour) || saved.rolloverHour < 0 || saved.rolloverHour > 12)
+      delete saved.rolloverHour
     return { ...defaults, ...saved } as LocalSettings
   } catch {
     return { ...defaults }
@@ -129,11 +136,25 @@ export const useSettings = defineStore('settings', () => {
   media.addEventListener('change', applyTheme)
 
   // every screen shows the user's own rating numbers
-  watch(() => s.ratings, () => setRatingLevels(mergeRatings(s.ratings)), { deep: true, immediate: true })
+  watch(
+    () => s.ratings,
+    () => setRatingLevels(mergeRatings(s.ratings)),
+    { deep: true, immediate: true },
+  )
 
-  watch(() => s.types, () => setTypes(mergeTypes(s.types)), { deep: true, immediate: true })
+  watch(
+    () => s.types,
+    () => setTypes(mergeTypes(s.types)),
+    { deep: true, immediate: true },
+  )
 
-  // ratings, types and units are shared between devices, so remember when they last changed
+  watch(
+    () => s.rolloverHour,
+    (h) => setRolloverHour(h),
+    { immediate: true },
+  )
+
+  // ratings, types, units and the rollover hour are shared between devices, so remember when they last changed
   let applying = false
   watch(
     () => s.types,
@@ -150,12 +171,20 @@ export const useSettings = defineStore('settings', () => {
     () => !applying && (s.sharedAt.units = Date.now()),
     { deep: true },
   )
-  const SHARED = ['ratings', 'units', 'types'] as const
+  watch(
+    () => s.rolloverHour,
+    () => !applying && (s.sharedAt.rolloverHour = Date.now()),
+  )
+  const SHARED = ['ratings', 'units', 'types', 'rolloverHour'] as const
   /** the shared settings with their timestamps, for the sheet */
-  const sharedValues = () => SHARED.map((k) => ({ key: k, updatedAt: s.sharedAt[k] ?? 0, value: s[k] }))
+  const sharedValues = () =>
+    SHARED.map((k) => ({ key: k, updatedAt: s.sharedAt[k] ?? 0, value: s[k] }))
   /** take a shared setting from the sheet (used when its copy is newer) */
   function applyShared(key: string, value: unknown, updatedAt: number) {
-    if (!(SHARED as readonly string[]).includes(key) || !Array.isArray(value)) return
+    if (!(SHARED as readonly string[]).includes(key)) return
+    if (key === 'rolloverHour') {
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 12) return
+    } else if (!Array.isArray(value)) return
     applying = true
     ;(s as unknown as Record<string, unknown>)[key] = value
     s.sharedAt[key] = updatedAt
@@ -163,7 +192,10 @@ export const useSettings = defineStore('settings', () => {
     queueMicrotask(() => setTimeout(() => (applying = false), 0))
   }
 
-  if (!s.pushGroup) s.pushGroup = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+  if (!s.pushGroup)
+    s.pushGroup = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('')
 
   /** the Worker to talk to: the one typed in settings, else the one the build was made for */
   const workerUrl = () => (s.workerUrl.trim() || WORKER_URL).replace(/\/+$/, '')

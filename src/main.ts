@@ -9,6 +9,7 @@ import { useSettings } from './stores/settings'
 import { useData } from './stores/data'
 import { useSync } from './stores/sync'
 import { usePush } from './stores/push'
+import { useDay } from './stores/day'
 import { vDragScroll } from './lib/dragScroll'
 import { initUpdater } from './lib/updater'
 
@@ -19,6 +20,7 @@ useSettings()
 useData().start()
 useSync().init()
 usePush().init()
+useDay().init()
 app.use(router)
 app.mount('#app')
 initUpdater()

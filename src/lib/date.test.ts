@@ -1,5 +1,23 @@
-import { describe, expect, it } from 'vitest'
-import { addMonths, addYm, daysSpan, earliest, formatFuzzy, formatSpan, latest, monthGrid, precision, within } from './date'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  addMonths,
+  addYm,
+  dayEnd,
+  dayOf,
+  dayStart,
+  daysSpan,
+  earliest,
+  formatDayLabel,
+  formatFuzzy,
+  formatHour,
+  formatSpan,
+  latest,
+  monthGrid,
+  precision,
+  setRolloverHour,
+  today,
+  within,
+} from './date'
 
 describe('fuzzy dates', () => {
   it('detects precision', () => {
@@ -45,5 +63,32 @@ describe('fuzzy dates', () => {
     const g = monthGrid('2026-11')
     expect(g.length % 7).toBe(0)
     expect(g).toContain('2026-11-30')
+  })
+})
+
+describe('rollover hour', () => {
+  afterEach(() => setRolloverHour(4))
+
+  it('rounds times before the rollover hour back to the day before', () => {
+    expect(dayOf(new Date(2026, 11, 27, 0, 30), 0)).toBe('2026-12-27')
+    expect(dayOf(new Date(2026, 11, 27, 1, 30), 4)).toBe('2026-12-26')
+    expect(dayOf(new Date(2026, 11, 27, 4, 0), 4)).toBe('2026-12-27')
+    expect(dayOf(new Date(2026, 11, 27, 23, 59), 4)).toBe('2026-12-27')
+  })
+  it('day bounds follow the rollover hour', () => {
+    expect(dayStart('2026-12-27', 4)).toBe(new Date(2026, 11, 27, 4).getTime())
+    expect(dayEnd('2026-12-27', 4)).toBe(new Date(2026, 11, 28, 4).getTime())
+    expect(dayStart('2026-12-27', 0)).toBe(new Date(2026, 11, 27).getTime())
+    expect(dayEnd('2026-12-27', 0)).toBe(new Date(2026, 11, 28).getTime())
+  })
+  it('today uses the configured rollover hour', () => {
+    expect(today(4)).toBe(dayOf(new Date(), 4))
+    setRolloverHour(9)
+    expect(today()).toBe(dayOf(new Date(), 9))
+  })
+  it('formats hours and day labels', () => {
+    expect(formatHour(4)).toBe('04:00')
+    expect(formatHour(0)).toBe('00:00')
+    expect(formatDayLabel('2026-12-27')).toBe('12/27（週日）')
   })
 })

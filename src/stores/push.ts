@@ -107,7 +107,7 @@ export const usePush = defineStore('push', () => {
     if (started || !supported) return
     started = true
     // the plan follows the works and the settings, so any change replans it
-    watch([() => data.records, () => data.notes, () => s.remindTime, () => s.remindEnabled], later)
+    watch([() => data.records, () => data.notes, () => s.remindTime, () => s.remindEnabled, () => s.rolloverHour], later)
     document.addEventListener('visibilitychange', () => {
       // leaving the app is the moment to send the latest plan at once
       if (document.visibilityState === 'hidden') void upload(false, true).catch(() => {})

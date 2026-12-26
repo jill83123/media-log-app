@@ -16,15 +16,15 @@
 
 ## 3. 資料模型
 
-| 實體 | 重點欄位 |
-|---|---|
-| `work`（作品） | id、type（動畫／漫畫／小說／書籍／電影／劇集…可自訂）、title、原名、封面（網址或 Drive 檔案 id）、作者/製作、簡介、外部來源 id（bangumi/douban/goodreads/博客來/金石堂）、`seriesId`、`seriesOrder`、標籤 id[]、`deleted` |
-| `series`（系列） | id、名稱、封面（預設用第一個作品的，可改選系列內作品的封面或自行上傳）、標籤 id[]（系列內作品視同帶有這些標籤，顯示與篩選皆含）；同系列不同集/季/冊的作品掛在同一系列底下集中管理，系列頁彙總進度與平均分 |
-| `record`（一次觀看/閱讀，即「週目」） | id、workId、round（第幾次）、status、progress{current,total,unit,infinite}、rating(0.5–5)或空、startDate、endDate、review（心得，Markdown）、`deleted` |
-| `progressLog`（進度歷史） | id、recordId、progress、date（可模糊）、note（今日筆記）— 同一週目的每次更新都留一筆，如截圖的時間軸 |
-| `tag`（標籤） | 使用者自建，多對多。分類已併入標籤：舊分類會自動轉成同名標籤，`category` 表只為相容舊資料與同步而保留，畫面上不再有分類 |
-| `ratingScale` | 10 級預設文案（5.0 神作…0.5 踩雷），使用者可改每級的名稱與說明 |
-| `meta` | 設定、同步狀態 |
+| 實體                                  | 重點欄位                                                                                                                                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `work`（作品）                        | id、type（動畫／漫畫／小說／書籍／電影／劇集…可自訂）、title、原名、封面（網址或 Drive 檔案 id）、作者/製作、簡介、外部來源 id（bangumi/douban/goodreads/博客來/金石堂）、`seriesId`、`seriesOrder`、標籤 id[]、`deleted` |
+| `series`（系列）                      | id、名稱、封面（預設用第一個作品的，可改選系列內作品的封面或自行上傳）、標籤 id[]（系列內作品視同帶有這些標籤，顯示與篩選皆含）；同系列不同集/季/冊的作品掛在同一系列底下集中管理，系列頁彙總進度與平均分                 |
+| `record`（一次觀看/閱讀，即「週目」） | id、workId、round（第幾次）、status、progress{current,total,unit,infinite}、rating(0.5–5)或空、startDate、endDate、review（心得，Markdown）、`deleted`                                                                    |
+| `progressLog`（進度歷史）             | id、recordId、progress、date（可模糊）、note（今日筆記）— 同一週目的每次更新都留一筆，如截圖的時間軸                                                                                                                      |
+| `tag`（標籤）                         | 使用者自建，多對多。分類已併入標籤：舊分類會自動轉成同名標籤，`category` 表只為相容舊資料與同步而保留，畫面上不再有分類                                                                                                   |
+| `ratingScale`                         | 10 級預設文案（5.0 神作…0.5 踩雷），使用者可改每級的名稱與說明                                                                                                                                                            |
+| `meta`                                | 設定、同步狀態                                                                                                                                                                                                            |
 
 - 所有實體有 `id(UUID)`、`updatedAt`、墓碑 `deleted`，方便同步。
 - **重置重看**：作品結束後可「再看一次」→ 建立新的 record（round+1），舊 record 與其進度歷史完整保留（如截圖「回顧」清單）。
@@ -44,14 +44,14 @@
 
 瀏覽器直接 fetch 會被 CORS 擋，所以**統一走 Cloudflare Worker 代理**（沿用 fsrs-card-app 的 worker 架構，含白名單來源、回傳 JSON 正規化格式）。實測（2026-11-12，由本機 curl，非 Worker IP）：
 
-| 來源 | 結果 | 做法 |
-|---|---|---|
-| **Bangumi** | ✅ 官方 API `api.bgm.tv`（要自訂 User-Agent），有封面、中文名、作者、簡介、集數 | 動畫、漫畫、輕小說首選，優先實作 |
-| **豆瓣** | ✅ 電影：`movie.douban.com/j/subject_suggest?q=`；書：`search.douban.com/book/subject_search` 頁面內有 `window.__DATA__` JSON；詳情頁可解析 | ⚠️ 豆瓣常封鎖資料中心 IP，Cloudflare Worker 可能遇到 403/驗證，需上線實測；失敗時顯示「此來源暫時無法使用」並不影響其他來源 |
-| **博客來** | ✅ `search.books.com.tw/search/query/key/{關鍵字}`（可用 ISBN）回 HTML，解析即可；注意**帶 `/cat/BKA` 的網址會 403**，不要用 | 同樣可能被 Worker IP 擋，需上線實測 |
-| **金石堂** | ✅ `www.kingstone.com.tw/search/key/{關鍵字}` 回 HTML；只解析商品卡的「中文書／電子書」分類，排除周邊 | 搜尋頁會混放文具與周邊，需持續以分類標記過濾 |
-| **Goodreads** | ✅ 搜尋頁 200、`/book/auto_complete?format=json` 回 JSON | 以 auto_complete 為主，詳情頁解析為輔 |
-| 備援（我額外加） | Open Library API（有 CORS、免費）作為國外書籍備援；Google Books 今日已被配額限制，不採用 | 低優先 |
+| 來源             | 結果                                                                                                                                        | 做法                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Bangumi**      | ✅ 官方 API `api.bgm.tv`（要自訂 User-Agent），有封面、中文名、作者、簡介、集數                                                             | 動畫、漫畫、輕小說首選，優先實作                                                                                            |
+| **豆瓣**         | ✅ 電影：`movie.douban.com/j/subject_suggest?q=`；書：`search.douban.com/book/subject_search` 頁面內有 `window.__DATA__` JSON；詳情頁可解析 | ⚠️ 豆瓣常封鎖資料中心 IP，Cloudflare Worker 可能遇到 403/驗證，需上線實測；失敗時顯示「此來源暫時無法使用」並不影響其他來源 |
+| **博客來**       | ✅ `search.books.com.tw/search/query/key/{關鍵字}`（可用 ISBN）回 HTML，解析即可；注意**帶 `/cat/BKA` 的網址會 403**，不要用                | 同樣可能被 Worker IP 擋，需上線實測                                                                                         |
+| **金石堂**       | ✅ `www.kingstone.com.tw/search/key/{關鍵字}` 回 HTML；只解析商品卡的「中文書／電子書」分類，排除周邊                                       | 搜尋頁會混放文具與周邊，需持續以分類標記過濾                                                                                |
+| **Goodreads**    | ✅ 搜尋頁 200、`/book/auto_complete?format=json` 回 JSON                                                                                    | 以 auto_complete 為主，詳情頁解析為輔                                                                                       |
+| 備援（我額外加） | Open Library API（有 CORS、免費）作為國外書籍備援；Google Books 今日已被配額限制，不採用                                                    | 低優先                                                                                                                      |
 
 - 搜尋結果只取：標題、原名、封面、作者、年份、簡介、類型、來源 id；選取後存成本地 work，之後完全離線可用。
 - 搜尋來源可在設定開關（如截圖的「搜索源設置」），也可「手動錄入」。
@@ -92,3 +92,10 @@
 5. Google Drive 同步與圖片上傳。
 6. 推播。
 7. 部署（GitHub Pages＋Worker）、測試。
+
+## 9. 換日時間與換日提示
+
+- 預設換日時間為 **04:00**，可在設定 00:00–12:00 間調整（沿用 fsrs-card-app）。設 04:00 時，凌晨 01:00 記的進度、自動填入的開始／結束日期與新筆記日期都會算在前一天。
+- 所有「今天」以裝置當地時間的 app 日計算；調整換日時間只影響之後的判斷，不會改動先前已存的進度與日期紀錄。
+- 換日時間跨裝置共用（放進 `sharedValues`）。
+- 換日時刻（預設 04:00）到達時、回到前景時，以及新的一天首次開啟 App 時，以吐司提示「已換日（時間）：現在是 M/D（週X）」，避免深夜記錯日期。

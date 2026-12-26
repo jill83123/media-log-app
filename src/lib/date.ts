@@ -16,9 +16,48 @@ export function precision(d: FuzzyDate): Precision {
   return 'none'
 }
 
-export function today(): string {
-  const n = new Date()
-  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`
+/** 00:00–23:00 */
+export const formatHour = (h: number) => `${pad(h)}:00`
+
+/** "12/27（週六）" for a full date */
+export function formatDayLabel(d: string): string {
+  const x = toDate(d)
+  return `${x.getMonth() + 1}/${x.getDate()}（週${WEEKDAYS[x.getDay()]}）`
+}
+
+/** The hour at which the app's day rolls over; hours before it still count as the day before. */
+let rolloverHour = 4
+
+export function setRolloverHour(h: number): void {
+  rolloverHour = Math.min(23, Math.max(0, Math.trunc(h) || 0))
+}
+export const getRolloverHour = () => rolloverHour
+
+/** The app day a moment falls in (YYYY-MM-DD); `hour` defaults to the rollover hour in use. */
+export function dayOf(time: number | Date, hour = rolloverHour): string {
+  const d = new Date(time)
+  if (d.getHours() < hour) d.setDate(d.getDate() - 1)
+  return fromDate(d)
+}
+
+/** Today in the app's reckoning, which may still be the day before until the rollover hour. */
+export function today(hour = rolloverHour): string {
+  return dayOf(new Date(), hour)
+}
+
+/** Start (inclusive) of an app day, epoch ms. */
+export function dayStart(d: string, hour = rolloverHour): number {
+  const x = toDate(d)
+  x.setHours(hour, 0, 0, 0)
+  return x.getTime()
+}
+
+/** End (exclusive) of an app day, i.e. when the next rollover happens, epoch ms. */
+export function dayEnd(d: string, hour = rolloverHour): number {
+  const x = toDate(d)
+  x.setDate(x.getDate() + 1)
+  x.setHours(hour, 0, 0, 0)
+  return x.getTime()
 }
 
 export const ym = (d: string) => d.slice(0, 7)
@@ -50,7 +89,10 @@ export function addYm(m: string, n: number): string {
 
 export function addMonths(d: string, n: number): string {
   const target = addYm(ym(d), n)
-  const day = Math.min(Number(d.slice(8, 10)), daysInMonth(Number(target.slice(0, 4)), Number(target.slice(5)) - 1))
+  const day = Math.min(
+    Number(d.slice(8, 10)),
+    daysInMonth(Number(target.slice(0, 4)), Number(target.slice(5)) - 1),
+  )
   return `${target}-${pad(day)}`
 }
 
