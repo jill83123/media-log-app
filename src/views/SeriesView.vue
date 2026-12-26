@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useData } from '@/stores/data'
 import { useCover } from '@/lib/covers'
@@ -23,6 +23,7 @@ import RatingBadge from '@/components/RatingBadge.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusPill from '@/components/StatusPill.vue'
 import WorkCover from '@/components/WorkCover.vue'
+import { useLongPress, useReorder } from '@/lib/reorderAnim'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,119 +50,20 @@ const items = computed(() =>
 
 // press and hold a work to pick it up: it then follows the finger while the others slide out of the way.
 // The order is saved when you let go.
-const dragList = ref<typeof items.value | null>(null)
-const dragging = ref('')
-/** the work that is sliding back into its place after a drop */
-const settling = ref('')
-/** how far the picked-up work is from its own place, so it stays under the finger */
-const offset = ref({ x: 0, y: 0 })
-const shown = computed(() => dragList.value ?? items.value)
-const box = ref<{ $el: HTMLElement }>()
-const HOLD_MS = 350
-const SLOP = 8
-let timer = 0
-let startX = 0
-let startY = 0
-let lastX = 0
-let lastY = 0
-/** where on the work the finger took hold of it */
-let grab = { x: 0, y: 0 }
-/** a drag that just ended must not also open the work */
-let swallow = false
-
-const listEl = () => box.value?.$el
-const liOf = (id: string) => listEl()?.querySelector<HTMLElement>(`[data-id="${id}"]`)
-/** the finger's position inside the list (the works' offsetLeft / offsetTop are measured the same way, free of any movement) */
-function inList(x: number, y: number) {
-  const r = listEl()!.getBoundingClientRect()
-  return { x: x - r.left, y: y - r.top }
-}
-function place() {
-  const li = liOf(dragging.value)
-  if (!li) return
-  const p = inList(lastX, lastY)
-  offset.value = { x: p.x - grab.x - li.offsetLeft, y: p.y - grab.y - li.offsetTop }
-}
-
-function press(e: PointerEvent, id: string) {
-  if (e.pointerType === 'mouse' && e.button !== 0) return
-  startX = lastX = e.clientX
-  startY = lastY = e.clientY
-  const el = e.currentTarget as HTMLElement
-  const pointer = e.pointerId
-  clearTimeout(timer)
-  timer = window.setTimeout(() => {
-    timer = 0
-    const p = inList(lastX, lastY)
-    grab = { x: p.x - el.offsetLeft, y: p.y - el.offsetTop }
-    offset.value = { x: 0, y: 0 }
-    settling.value = ''
-    dragList.value = [...items.value]
-    dragging.value = id
-    swallow = true
-    try {
-      el.setPointerCapture(pointer)
-    } catch {
-      /* the drag still works while the finger stays on the work */
-    }
-    navigator.vibrate?.(15)
-  }, HOLD_MS)
-}
-async function move(e: PointerEvent) {
-  lastX = e.clientX
-  lastY = e.clientY
-  if (!dragging.value) {
-    // moving before the hold is over means scrolling, not dragging
-    if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > SLOP) {
-      clearTimeout(timer)
-      timer = 0
-    }
-    return
-  }
-  const cur = dragList.value
-  if (!cur || !box.value) return
-  place()
-  const els = Array.from(listEl()!.children) as HTMLElement[]
-  const from = cur.findIndex((x) => x.work.id === dragging.value)
-  // the place under the finger, by where the works sit in the layout (works in a list and in the covers grid)
-  const p = inList(e.clientX, e.clientY)
-  const at = els.findIndex((el) => p.x >= el.offsetLeft && p.x <= el.offsetLeft + el.offsetWidth && p.y >= el.offsetTop && p.y <= el.offsetTop + el.offsetHeight)
-  if (at < 0 || at === from) return
-  const next = [...cur]
-  const [me] = next.splice(from, 1)
-  next.splice(at, 0, me!)
-  dragList.value = next
-  // its place has changed: keep it under the finger
-  await nextTick()
-  place()
-}
-async function release() {
-  clearTimeout(timer)
-  timer = 0
-  const id = dragging.value
-  const next = dragList.value
-  if (!id || !next) return
-  // let go: it slides into its place, and the list stays as shown until the new order is stored (no flicker back)
-  dragging.value = ''
-  settling.value = id
-  setTimeout(() => {
-    if (settling.value === id) settling.value = ''
-  }, 250)
-  setTimeout(() => (swallow = false), 300)
-  if (!next.every((x, i) => x.work.id === items.value[i]?.work.id)) {
+const box = ref<HTMLElement>()
+const { shown, dragging, settling, start } = useReorder(box, items, {
+  idOf: (x) => x.work.id,
+  layout: () => view.value,
+  settleMs: 250,
+  commit: async (next) => {
     // the rows are reactive proxies, which IndexedDB cannot store: copy them into plain data first
     for (const [i, x] of next.entries()) if (x.work.seriesOrder !== i) await put('works', { ...(JSON.parse(JSON.stringify(x.work)) as typeof x.work), seriesOrder: i })
-  }
-  dragList.value = null
-}
-/** once a work is picked up the page must not scroll under the finger */
-function onTouchMove(e: TouchEvent) {
-  if (dragging.value && e.cancelable) e.preventDefault()
-}
-function swallowClick(e: MouseEvent) {
-  if (!swallow) return
-  e.preventDefault()
-  e.stopPropagation()
+  },
+})
+const { press: holdPress, swallowClick } = useLongPress(350, 8)
+function press(e: PointerEvent, id: string) {
+  const li = e.currentTarget as HTMLElement
+  holdPress(e, (x, y) => start(e, id, li, x, y))
 }
 
 /** the series' own cover, else the first work's (first with a cover) */
@@ -375,21 +277,16 @@ async function del() {
       </ul>
     </div>
   </section>
-  <TransitionGroup v-show="tab === 'works'" ref="box" tag="ul" :name="dragging || settling ? 'reorder' : 'no-move'" class="relative" :class="view === 'grid' ? 'grid grid-cols-3 gap-x-3 gap-y-4' : 'space-y-2'" @touchmove="onTouchMove">
+  <TransitionGroup v-show="tab === 'works'" ref="box" tag="ul" :name="dragging || settling ? 'reorder' : 'none'" class="relative" :class="view === 'grid' ? 'grid grid-cols-3 gap-x-3 gap-y-4' : 'space-y-2'">
     <li
       v-for="{ work, record } in shown"
       :key="work.id"
-      :data-id="work.id"
       class="select-none [-webkit-touch-callout:none]"
       :class="[
         settling === work.id && 'transition-[translate] duration-200 ease-out',
-        dragging === work.id && ['relative z-10 [transform:none!important]', view === 'grid' ? '[&>a]:!scale-105 [&_.lift]:!shadow-xl' : '[&>a]:!scale-[1.03] [&>a]:!bg-surface [&>a]:!shadow-xl'],
+        dragging === work.id && ['relative z-10 transition-none!', view === 'grid' ? '[&>a]:!scale-105 [&_.lift]:!shadow-xl' : '[&>a]:!scale-[1.03] [&>a]:!bg-surface [&>a]:!shadow-xl'],
       ]"
-      :style="dragging === work.id ? { translate: `${offset.x}px ${offset.y}px` } : undefined"
       @pointerdown="press($event, work.id)"
-      @pointermove="move"
-      @pointerup="release"
-      @pointercancel="release"
       @contextmenu.prevent
       @click.capture="swallowClick"
     >

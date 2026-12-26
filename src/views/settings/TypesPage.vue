@@ -9,7 +9,7 @@ import { Eye, EyeOff, GripVertical, Plus, RotateCcw } from '@/lib/uiIcons'
 import PopupDialog from '@/components/PopupDialog.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SelectField from '@/components/SelectField.vue'
-import { animateReorder, followPointer, rowAt } from '@/lib/reorderAnim'
+import { useReorder } from '@/lib/reorderAnim'
 
 const settings = useSettings()
 const data = useData()
@@ -17,7 +17,9 @@ const ui = useUi()
 
 const list = computed(() => allTypes())
 const countOf = (id: string) => data.works.filter((w) => w.type === id).length
-const save = (next: TypeDef[]) => (settings.s.types = next.map((t) => ({ value: t.value, label: t.label, unit: t.unit, hidden: !!t.hidden })))
+function save(next: TypeDef[]): void {
+  settings.s.types = next.map((t) => ({ value: t.value, label: t.label, unit: t.unit, hidden: !!t.hidden }))
+}
 
 function toggleHidden(t: TypeDef) {
   if (!t.hidden && list.value.filter((x) => !x.hidden).length <= 1) return ui.toast('至少要留一個顯示的類型', 'error')
@@ -25,46 +27,8 @@ function toggleHidden(t: TypeDef) {
 }
 
 // drag the grip to reorder: the list follows the finger and is saved when it is let go
-const dragList = ref<TypeDef[] | null>(null)
-const dragging = ref('')
-const shown = computed(() => dragList.value ?? list.value)
 const rows = ref<HTMLElement>()
-animateReorder(rows, shown)
-let follow: ReturnType<typeof followPointer> | undefined
-function dragStart(e: PointerEvent, id: string) {
-  follow = followPointer(e.currentTarget as HTMLElement, e)
-  dragList.value = [...list.value]
-  dragging.value = id
-  // listen on the window: the list re-orders the grip's row in the DOM, which drops pointer capture
-  document.body.classList.add('is-reordering') // keep the grabbing hand wherever the pointer goes
-  window.addEventListener('pointermove', dragMove)
-  window.addEventListener('pointerup', dragEnd)
-  window.addEventListener('pointercancel', dragEnd)
-}
-function dragMove(e: PointerEvent) {
-  follow?.move(e)
-  const cur = dragList.value
-  if (!cur || !rows.value) return
-  const from = cur.findIndex((t) => t.value === dragging.value)
-  let to = rowAt(rows.value, e.clientY, (y, h) => y < h / 2)
-  if (to < 0) to = cur.length - 1
-  if (to === from) return
-  const next = [...cur]
-  next.splice(to, 0, next.splice(from, 1)[0]!)
-  dragList.value = next
-}
-function dragEnd() {
-  document.body.classList.remove('is-reordering')
-  window.removeEventListener('pointermove', dragMove)
-  window.removeEventListener('pointerup', dragEnd)
-  window.removeEventListener('pointercancel', dragEnd)
-  follow?.end()
-  follow = undefined
-  const next = dragList.value
-  dragList.value = null
-  dragging.value = ''
-  if (next && next.some((t, i) => t.value !== list.value[i]?.value)) save(next)
-}
+const { shown, dragging, start: dragStart } = useReorder(rows, list, { idOf: (item) => item.value, commit: save })
 // adding / editing one of the user's own types
 const editing = ref<string | 'new' | null>(null)
 const draft = ref({ label: '', unit: '%' })
@@ -105,8 +69,8 @@ async function removeType() {
       <button class="inline-flex size-10 items-center justify-center text-ink transition active:scale-90" aria-label="新增類型" @click="edit('new')"><Plus :size="28" :stroke-width="2" /></button>
     </template>
   </PageHeader>
-  <ul ref="rows" class="card mb-3 divide-y divide-line p-0">
-    <li v-for="t in shown" :key="t.value" class="flex items-center gap-1 py-1 pr-2 pl-4 transition-shadow" :class="dragging === t.value && 'relative z-10 rounded-xl bg-surface shadow-lg'">
+  <TransitionGroup ref="rows" tag="ul" :name="dragging ? 'reorder' : 'none'" class="card relative mb-3 divide-y divide-line p-0">
+    <li v-for="t in shown" :key="t.value" class="flex items-center gap-1 py-1 pr-2 pl-4 transition-shadow" :class="dragging === t.value && 'relative z-10 rounded-xl bg-surface shadow-lg transition-none!'">
       <button class="flex min-w-0 flex-1 items-center gap-2 py-2 text-left" :class="t.hidden && 'text-muted'" @click="edit(t.value)">
         <span class="truncate">{{ t.label }}</span>
         <span class="shrink-0 text-xs text-muted">{{ t.unit }}</span>
@@ -118,7 +82,7 @@ async function removeType() {
       </button>
       <span class="icon-btn cursor-grab touch-none border-0 bg-transparent text-muted select-none active:cursor-grabbing" aria-label="拖動調整順序" role="button" @pointerdown.prevent="dragStart($event, t.value)"><GripVertical :size="18" /></span>
     </li>
-  </ul>
+  </TransitionGroup>
 
   <PopupDialog v-model="open">
     <div class="card w-full max-w-[23rem] space-y-4 p-5 shadow-xl" role="dialog" :aria-label="editing === 'new' ? '新增類型' : '編輯類型'">

@@ -1,8 +1,8 @@
 import type { Directive } from 'vue'
 
 /**
- * v-drag-scroll: lets a sideways-scrolling row (the chip bars) be dragged with a mouse.
- * Touch already scrolls by itself, so only the mouse is handled here. A drag does not count as a click.
+ * v-drag-scroll: lets a sideways-scrolling row (the chip bars) be dragged with a mouse
+ * or scrolled sideways with the mouse wheel. Touch already scrolls by itself. A drag does not count as a click.
  */
 type Cleanup = () => void
 const cleanups = new WeakMap<HTMLElement, Cleanup>()
@@ -16,6 +16,15 @@ export const vDragScroll: Directive<HTMLElement> = {
     let down = false
     let moved = false
 
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
+      const max = el.scrollWidth - el.clientWidth
+      if (max <= 0) return
+      const next = Math.min(max, Math.max(0, el.scrollLeft + e.deltaY))
+      if (next === el.scrollLeft) return
+      e.preventDefault()
+      el.scrollLeft = next
+    }
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.button !== 0) return
       down = true
@@ -29,7 +38,6 @@ export const vDragScroll: Directive<HTMLElement> = {
       if (!moved && Math.abs(dx) > 4) {
         moved = true
         el.dataset.dragScroll = 'dragging'
-        el.setPointerCapture(e.pointerId)
       }
       if (moved) el.scrollLeft = startLeft - dx
     }
@@ -46,16 +54,18 @@ export const vDragScroll: Directive<HTMLElement> = {
       }
     }
 
+    el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('pointerdown', onDown)
-    el.addEventListener('pointermove', onMove)
-    el.addEventListener('pointerup', onUp)
-    el.addEventListener('pointercancel', onUp)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
     el.addEventListener('click', onClick, true)
     cleanups.set(el, () => {
+      el.removeEventListener('wheel', onWheel)
       el.removeEventListener('pointerdown', onDown)
-      el.removeEventListener('pointermove', onMove)
-      el.removeEventListener('pointerup', onUp)
-      el.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
       el.removeEventListener('click', onClick, true)
     })
   },
