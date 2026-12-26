@@ -18,7 +18,7 @@
 
 | 實體 | 重點欄位 |
 |---|---|
-| `work`（作品） | id、type（動畫／漫畫／小說／書籍／電影／劇集…可自訂）、title、原名、封面（網址或 Drive 檔案 id）、作者/製作、簡介、外部來源 id（bangumi/douban/goodreads/博客來）、`seriesId`、`seriesOrder`、標籤 id[]、`deleted` |
+| `work`（作品） | id、type（動畫／漫畫／小說／書籍／電影／劇集…可自訂）、title、原名、封面（網址或 Drive 檔案 id）、作者/製作、簡介、外部來源 id（bangumi/douban/goodreads/博客來/金石堂）、`seriesId`、`seriesOrder`、標籤 id[]、`deleted` |
 | `series`（系列） | id、名稱、封面（預設用第一個作品的，可改選系列內作品的封面或自行上傳）、標籤 id[]（系列內作品視同帶有這些標籤，顯示與篩選皆含）；同系列不同集/季/冊的作品掛在同一系列底下集中管理，系列頁彙總進度與平均分 |
 | `record`（一次觀看/閱讀，即「週目」） | id、workId、round（第幾次）、status、progress{current,total,unit,infinite}、rating(0.5–5)或空、startDate、endDate、review（心得，Markdown）、`deleted` |
 | `progressLog`（進度歷史） | id、recordId、progress、date（可模糊）、note（今日筆記）— 同一週目的每次更新都留一筆，如截圖的時間軸 |
@@ -49,6 +49,7 @@
 | **Bangumi** | ✅ 官方 API `api.bgm.tv`（要自訂 User-Agent），有封面、中文名、作者、簡介、集數 | 動畫、漫畫、輕小說首選，優先實作 |
 | **豆瓣** | ✅ 電影：`movie.douban.com/j/subject_suggest?q=`；書：`search.douban.com/book/subject_search` 頁面內有 `window.__DATA__` JSON；詳情頁可解析 | ⚠️ 豆瓣常封鎖資料中心 IP，Cloudflare Worker 可能遇到 403/驗證，需上線實測；失敗時顯示「此來源暫時無法使用」並不影響其他來源 |
 | **博客來** | ✅ `search.books.com.tw/search/query/key/{關鍵字}`（可用 ISBN）回 HTML，解析即可；注意**帶 `/cat/BKA` 的網址會 403**，不要用 | 同樣可能被 Worker IP 擋，需上線實測 |
+| **金石堂** | ✅ `www.kingstone.com.tw/search/key/{關鍵字}` 回 HTML；只解析商品卡的「中文書／電子書」分類，排除周邊 | 搜尋頁會混放文具與周邊，需持續以分類標記過濾 |
 | **Goodreads** | ✅ 搜尋頁 200、`/book/auto_complete?format=json` 回 JSON | 以 auto_complete 為主，詳情頁解析為輔 |
 | 備援（我額外加） | Open Library API（有 CORS、免費）作為國外書籍備援；Google Books 今日已被配額限制，不採用 | 低優先 |
 

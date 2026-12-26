@@ -30,6 +30,7 @@ export interface ExternalIds {
   isbn?: string
   gamer?: string
   bookwalker?: string
+  kingstone?: string
 }
 
 export interface Work extends Base {

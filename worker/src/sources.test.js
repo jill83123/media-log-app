@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerDetail, parseBookWalker } from './sources.js'
+import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerDetail, parseBookWalker, parseKingstone } from './sources.js'
 
 describe('Bangumi', () => {
   it('maps a subject to a result', () => {
@@ -145,6 +145,34 @@ describe('BOOK☆WALKER', () => {
             </h5></a></div>`
     expect(parseBookWalker(html)).toEqual([
       { source: 'bookwalker', id: '140166', title: 'Silent Witch (1) 沉默魔女的祕密', cover: 'https://taiwan-image.bookwalker.com.tw/product/140166/140166_4.jpg', creators: '依空まつり、藤実なんな', type: 'book', url: 'https://www.bookwalker.com.tw/product/140166' },
+    ])
+  })
+})
+
+describe('金石堂', () => {
+  it('keeps Chinese/e-books and excludes merchandise cards', () => {
+    const html = `<div class="division1">
+      <div class="coverbox"><img src="http://assets.kingstone.com.tw/novel.jpg"></div>
+      <div class="classbox"><span class="book">中文書</span></div>
+      <h3 class="pdnamebox"><a href="/basic/2018612690128/?lid=search">Silent Witch（１０）沉默魔女的祕密</a></h3>
+      <div class="basic2box"><span class="author"><b><a>依空まつり</a></b>&nbsp;著</span><span class="publish"><b><a>台灣角川</a></b>&nbsp;出版</span></div>
+    </div>
+    <div class="division1">
+      <div class="coverbox"><img src="https://assets.kingstone.com.tw/bag.jpg"></div>
+      <div class="classbox"><span class="stationery">文具</span></div>
+      <h3 class="pdnamebox"><a href="/basic/2007031318751/">Silent Witch-L夾</a></h3>
+    </div>`
+    expect(parseKingstone(html, 'novel')).toEqual([
+      {
+        source: 'kingstone',
+        id: '2018612690128',
+        title: 'Silent Witch（１０）沉默魔女的祕密',
+        cover: 'https://assets.kingstone.com.tw/novel.jpg',
+        creators: '依空まつり',
+        roles: { author: '依空まつり', publisher: '台灣角川' },
+        type: 'novel',
+        url: 'https://www.kingstone.com.tw/basic/2018612690128/',
+      },
     ])
   })
 })

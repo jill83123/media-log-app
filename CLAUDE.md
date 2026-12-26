@@ -62,7 +62,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 - `CoverSearchSheet`：線上查標題/封面/作者／製作；先在彈出視窗搜尋，選了結果再開另一個彈出視窗逐項選要帶入的資料（編輯時預設全關）。
 
 ## Worker `worker/`（獨立部署，wrangler；CI 不含）
-`src/index.js` 路由（`/search`、`/detail`、`/img`、`/config`、`/token`、`/refresh`、`/revoke`、`/push*`）· `sources.js` 各來源解析器（純函式，`sources.test.js`）· `img.js` 防盜連圖片代理（白名單）· `push.js` Web Push 與排程提醒（Durable Object）· `scripts/`（`deploy.mjs`、`gen-vapid.mjs`、`sync-config.mjs`）。前端對應：`lib/search.ts`、`lib/google/gis.ts`、`lib/push.ts`、`public/push-sw.js`。
+`src/index.js` 路由（`/search`、`/detail`、`/img`、`/config`、`/token`、`/refresh`、`/revoke`、`/push*`）· `sources.js` 各來源解析器（純函式，`sources.test.js`；含博客來、金石堂書籍篩選）· `img.js` 防盜連圖片代理（白名單）· `push.js` Web Push 與排程提醒（Durable Object）· `scripts/`（`deploy.mjs`、`gen-vapid.mjs`、`sync-config.mjs`）。前端對應：`lib/search.ts`、`lib/google/gis.ts`、`lib/push.ts`、`public/push-sw.js`。
 
 ## 樣式規則（Tailwind 4，全域樣式只在 `src/assets/main.css`）
 - **只用語意色，不寫死色碼**：`bg-bg`（頁面）`bg-surface`（卡片）`bg-surface-2`（按下/區塊底）`text-ink`（主文）`text-muted`（次要）`border-line`（邊線）`primary`/`primary-soft`/`primary-strong`（強調）`danger`/`success`/`warn`。皆為 CSS 變數（`:root` / `.dark`），改色改 main.css 變數，不要在元件寫 `dark:` 覆寫或 `#hex`。

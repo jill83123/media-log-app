@@ -8,7 +8,7 @@ const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
 const BGM_UA = 'media-log/0.1 (personal media tracker)'
 
-export const SOURCES = ['bangumi', 'gamer', 'douban', 'books', 'bookwalker', 'goodreads', 'openlibrary']
+export const SOURCES = ['bangumi', 'gamer', 'douban', 'books', 'bookwalker', 'kingstone', 'goodreads', 'openlibrary']
 
 const BOOKISH = ['manga', 'lightnovel', 'novel', 'book']
 const VIDEO = ['anime', 'movie', 'series']
@@ -227,6 +227,39 @@ async function bookwalker(q) {
   return parseBookWalker(await res.text())
 }
 
+// ---------- 金石堂 (only books, not the mixed merchandise in search results) ----------
+export function parseKingstone(html, fallbackType = 'book') {
+  const out = []
+  for (const b of html.split('<div class="division1">').slice(1)) {
+    // 金石堂的搜尋頁會混放文具與周邊；商品卡的分類是唯一可靠的界線。
+    const category = stripTags(b.match(/<span class="book"[^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? '')
+    if (!/^(?:中文書|電子書)$/.test(category)) continue
+    const id = b.match(/href="\/basic\/(\d+)\//)?.[1]
+    const link = b.match(/<h3 class="pdnamebox">\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
+    const title = stripTags(link?.[2] ?? '')
+    if (!id || !title) continue
+    const img = b.match(/<img[^>]+(?:src|data-src)="([^"]+)"/i)?.[1]
+    const author = stripTags(b.match(/<span class="author"[^>]*>[\s\S]*?<b>\s*<a[^>]*>([\s\S]*?)<\/a>/i)?.[1] ?? '')
+    const publisher = stripTags(b.match(/<span class="publish"[^>]*>[\s\S]*?<b>\s*<a[^>]*>([\s\S]*?)<\/a>/i)?.[1] ?? '')
+    const roles = rolesOf({ author, publisher })
+    out.push({
+      source: 'kingstone',
+      id,
+      title,
+      cover: https(decodeEntities(img)),
+      creators: author || undefined,
+      roles,
+      type: fallbackType === 'novel' ? 'novel' : 'book',
+      url: `https://www.kingstone.com.tw/basic/${id}/`,
+    })
+  }
+  return out.slice(0, 15)
+}
+async function kingstone(q, type) {
+  const res = await get(`https://www.kingstone.com.tw/search/key/${encodeURIComponent(q)}`)
+  return parseKingstone(await res.text(), type)
+}
+
 // ---------- Goodreads ----------
 export function parseGoodreads(list) {
   return (Array.isArray(list) ? list : [])
@@ -268,7 +301,7 @@ async function openlibrary(q) {
   return parseOpenLibrary(await res.json())
 }
 
-const IMPL = { bangumi, gamer, douban, books, bookwalker, goodreads, openlibrary }
+const IMPL = { bangumi, gamer, douban, books, bookwalker, kingstone, goodreads, openlibrary }
 
 /** the parsers read more than the app wants (summary, year, ISBN…); only these fields are sent on */
 export const slim = (r) => ({ source: r.source, id: r.id, title: r.title, cover: r.cover, creators: r.creators, roles: r.roles, year: r.year, type: r.type, eps: r.eps, url: r.url })
@@ -284,7 +317,7 @@ export async function search(q, type, sources) {
 }
 
 // ---------- detail pages ----------
-const DETAIL_HOSTS = ['book.douban.com', 'movie.douban.com', 'www.books.com.tw', 'www.goodreads.com', 'openlibrary.org']
+const DETAIL_HOSTS = ['book.douban.com', 'movie.douban.com', 'www.books.com.tw', 'www.kingstone.com.tw', 'www.goodreads.com', 'openlibrary.org']
 
 /** author and cover from a page's JSON-LD, falling back to og: meta tags (summary, year and ISBN are read too, but not sent on) */
 export function parseDetail(html) {

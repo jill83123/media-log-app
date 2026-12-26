@@ -1,7 +1,7 @@
 /**
  * Server side of the media log, three jobs:
  *
- *   GET  /search?q=&type=&sources=bangumi,douban,books,goodreads,openlibrary
+ *   GET  /search?q=&type=&sources=bangumi,douban,books,bookwalker,kingstone,goodreads,openlibrary
  *                                      -> { results: [...], errors: { source: reason } }
  *   GET  /detail?source=&id=&url=      -> { creators?, cover? }   (fills in what the search list left out)
  *   GET  /img?u=<image url>            -> the picture, fetched with the site's own Referer (hot-link protected hosts only)

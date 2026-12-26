@@ -1,6 +1,6 @@
 import type { ExternalIds, Work, WorkType } from '@/db/types'
 
-export type SourceId = 'bangumi' | 'gamer' | 'douban' | 'books' | 'bookwalker' | 'goodreads' | 'openlibrary'
+export type SourceId = 'bangumi' | 'gamer' | 'douban' | 'books' | 'bookwalker' | 'kingstone' | 'goodreads' | 'openlibrary'
 
 export const SOURCE_LIST: { id: SourceId; label: string; hint: string }[] = [
   { id: 'bangumi', label: 'Bangumi', hint: '動畫、漫畫、小說' },
@@ -8,6 +8,7 @@ export const SOURCE_LIST: { id: SourceId; label: string; hint: string }[] = [
   { id: 'douban', label: '豆瓣', hint: '電影、書籍、劇集' },
   { id: 'books', label: '博客來', hint: '中文書籍（可能被擋）' },
   { id: 'bookwalker', label: 'BOOK☆WALKER', hint: '繁體中文電子書，輕小說、漫畫' },
+  { id: 'kingstone', label: '金石堂', hint: '中文書、電子書（排除周邊）' },
   { id: 'goodreads', label: 'Goodreads', hint: '國外書籍' },
   { id: 'openlibrary', label: 'Open Library', hint: '國外書籍備援' },
 ]
@@ -83,7 +84,7 @@ export async function fetchDetail(workerUrl: string, r: SearchResult): Promise<P
   return res.json()
 }
 
-const EXT_KEY: Record<SourceId, keyof ExternalIds | undefined> = { bangumi: 'bangumi', gamer: 'gamer', bookwalker: 'bookwalker', douban: 'douban', books: 'books', goodreads: 'goodreads', openlibrary: undefined }
+const EXT_KEY: Record<SourceId, keyof ExternalIds | undefined> = { bangumi: 'bangumi', gamer: 'gamer', bookwalker: 'bookwalker', kingstone: 'kingstone', douban: 'douban', books: 'books', goodreads: 'goodreads', openlibrary: undefined }
 
 export function toWorkDraft(r: SearchResult, fallbackType: WorkType): Partial<Work> {
   const key = EXT_KEY[r.source]
@@ -108,8 +109,8 @@ const SUITABLE_BY_TYPE: Partial<Record<string, SourceId[]>> = {
   series: ['douban', 'bangumi'],
   movie: ['douban', 'bangumi'],
   manga: ['bangumi', 'books', 'bookwalker', 'douban'],
-  novel: ['books', 'bookwalker', 'bangumi', 'goodreads', 'douban'],
-  book: ['books', 'bookwalker', 'goodreads', 'douban', 'openlibrary'],
+  novel: ['books', 'bookwalker', 'kingstone', 'bangumi', 'goodreads', 'douban'],
+  book: ['books', 'bookwalker', 'kingstone', 'goodreads', 'douban', 'openlibrary'],
 }
 /** the ones asked by default, in order (Douban only where nothing else covers the kind) */
 const DEFAULTS_BY_TYPE: Partial<Record<string, SourceId[]>> = {
@@ -117,8 +118,8 @@ const DEFAULTS_BY_TYPE: Partial<Record<string, SourceId[]>> = {
   series: ['douban', 'bangumi'],
   movie: ['douban', 'bangumi'],
   manga: ['bangumi', 'books', 'bookwalker'],
-  novel: ['books', 'bookwalker', 'bangumi'],
-  book: ['books', 'bookwalker'],
+  novel: ['books', 'bookwalker', 'kingstone', 'bangumi'],
+  book: ['books', 'bookwalker', 'kingstone'],
 }
 export const suitableSourcesFor = (type: string): SourceId[] => [...(SUITABLE_BY_TYPE[type] ?? SOURCE_LIST.map((s) => s.id))]
 export const defaultSourcesFor = (type: string): SourceId[] => [...(DEFAULTS_BY_TYPE[type] ?? ['gamer', 'books', 'bookwalker', 'bangumi'])]
