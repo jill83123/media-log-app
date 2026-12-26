@@ -6,9 +6,9 @@ export const SOURCE_LIST: { id: SourceId; label: string; hint: string }[] = [
   { id: 'bangumi', label: 'Bangumi', hint: '動畫、漫畫、小說' },
   { id: 'gamer', label: '動畫瘋', hint: '繁體中文動畫' },
   { id: 'douban', label: '豆瓣', hint: '電影、書籍、劇集' },
-  { id: 'books', label: '博客來', hint: '中文書籍（可能被擋）' },
+  { id: 'books', label: '博客來', hint: '中文書籍' },
   { id: 'bookwalker', label: 'BOOK☆WALKER', hint: '繁體中文電子書，輕小說、漫畫' },
-  { id: 'kingstone', label: '金石堂', hint: '中文書、電子書（排除周邊）' },
+  { id: 'kingstone', label: '金石堂', hint: '中文書、電子書' },
   { id: 'goodreads', label: 'Goodreads', hint: '國外書籍' },
   { id: 'openlibrary', label: 'Open Library', hint: '國外書籍備援' },
 ]

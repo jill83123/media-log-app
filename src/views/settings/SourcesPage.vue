@@ -73,9 +73,7 @@ async function reset() {
   <PageHeader title="搜尋來源" :back="window.history.state?.back ? undefined : '/settings'">
     <template #right><button class="circle-btn disabled:opacity-30" :disabled="!anyChanged" aria-label="還原預設" @click="reset"><RotateCcw :size="20" /></button></template>
   </PageHeader>
-  <p class="-mt-1 mb-3 px-1 text-xs text-muted">每種類型各自設定，只列出適合的來源；開啟的可拖動排序。</p>
-
-  <div v-drag-scroll class="scrollbar-none -mx-4 -mt-1 mb-3 flex gap-2 overflow-x-auto px-4 py-1">
+  <div v-drag-scroll class="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-1">
     <button v-for="t in types" :key="t.value" class="chip shrink-0" :class="cur === t.value && 'chip-on'" @click="cur = t.value">{{ t.label }}</button>
   </div>
 
