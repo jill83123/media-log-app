@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerDetail, parseBookWalker, parseKingstone } from './sources.js'
+import { describe, expect, it, vi } from 'vitest'
+import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerDetail, parseBookWalker, parseKingstone, detail } from './sources.js'
 
 describe('Bangumi', () => {
   it('maps a subject to a result', () => {
     const [r] = parseBangumi({
-      data: [{ id: 462618, name: 'サイレント・ウィッチ', name_cn: 'Silent Witch', date: '2022-04-01', platform: '漫画', images: { common: 'http://lain.bgm.tv/a.jpg' }, infobox: [{ key: '作者', value: '依空まつり' }] }],
+      data: [{ id: 462618, name: 'サイレント・ウィッチ', name_cn: 'Silent Witch', date: '2022-04-01', platform: '漫画', images: { common: 'http://lain.bgm.tv/common.jpg', large: 'http://lain.bgm.tv/large.jpg' }, infobox: [{ key: '作者', value: '依空まつり' }] }],
     })
-    expect(r).toMatchObject({ source: 'bangumi', id: '462618', title: 'Silent Witch', originalTitle: 'サイレント・ウィッチ', year: '2022', type: 'manga', creators: '依空まつり', cover: 'https://lain.bgm.tv/a.jpg' })
+    expect(r).toMatchObject({ source: 'bangumi', id: '462618', title: 'Silent Witch', originalTitle: 'サイレント・ウィッチ', year: '2022', type: 'manga', creators: '依空まつり', cover: 'https://lain.bgm.tv/large.jpg' })
   })
   it('leads with the producer, but with the director for films', () => {
     const infobox = [{ key: '导演', value: '山田' }, { key: '制作', value: 'AIC' }]
@@ -45,7 +45,7 @@ describe('Douban', () => {
   it('reads the movie suggest list', () => {
     const [r] = parseDoubanSuggest([{ id: '35593344', title: '奥本海默', sub_title: 'Oppenheimer', year: '2023', img: 'https://img2.doubanio.com/view/photo/s_ratio_poster/public/p1.jpg', episode: '' }])
     expect(r).toMatchObject({ id: '35593344', title: '奥本海默', originalTitle: 'Oppenheimer', year: '2023', type: 'movie' })
-    expect(r.cover).toContain('m_ratio_poster')
+    expect(r.cover).toContain('l_ratio_poster')
   })
   it('reads the book search page and skips series rows', () => {
     const data = {
@@ -100,6 +100,20 @@ describe('detail page', () => {
   })
   it('reads the cover from og:image', () => {
     expect(parseDetail('<meta property="og:image" content="http://x.com/a.jpg">').cover).toBe('https://x.com/a.jpg')
+  })
+
+  it('reads a high-resolution cover from a BOOK☆WALKER detail page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<meta property="og:image" content="http://taiwan-image.bookwalker.com.tw/product/140166/140166_1.jpg">')))
+    await expect(detail('bookwalker', '140166', 'https://www.bookwalker.com.tw/product/140166')).resolves.toMatchObject({
+      cover: 'https://taiwan-image.bookwalker.com.tw/product/140166/140166_1.jpg',
+    })
+  })
+
+  it('reads a high-resolution cover from a 金石堂 detail page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<meta property="og:image" content="http://assets.kingstone.com.tw/book-large.jpg">')))
+    await expect(detail('kingstone', '2018612690128', 'https://www.kingstone.com.tw/basic/2018612690128/')).resolves.toMatchObject({
+      cover: 'https://assets.kingstone.com.tw/book-large.jpg',
+    })
   })
 })
 

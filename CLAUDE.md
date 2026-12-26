@@ -72,7 +72,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 
 ## Worker `worker/`（獨立部署，wrangler；CI 不含）
 
-`src/index.js` 路由（`/search`、`/detail`、`/img`、`/config`、`/token`、`/refresh`、`/revoke`、`/push*`）· `sources.js` 各來源解析器（純函式，`sources.test.js`；含博客來、金石堂書籍篩選）· `img.js` 防盜連圖片代理（白名單）· `push.js` Web Push 與排程提醒（Durable Object）· `scripts/`（`deploy.mjs`、`gen-vapid.mjs`、`sync-config.mjs`）。前端對應：`lib/search.ts`、`lib/google/gis.ts`、`lib/push.ts`、`public/push-sw.js`。
+`src/index.js` 路由（`/search`、`/detail`、`/img`、`/config`、`/token`、`/refresh`、`/revoke`、`/push*`）· `sources.js` 各來源解析器（純函式，`sources.test.js`；含博客來、金石堂書籍篩選與書籍詳情封面）· `img.js` 防盜連圖片代理（白名單）· `push.js` Web Push 與排程提醒（Durable Object）· `scripts/`（`deploy.mjs`、`gen-vapid.mjs`、`sync-config.mjs`）。前端對應：`lib/search.ts`、`lib/google/gis.ts`、`lib/push.ts`、`public/push-sw.js`。
 
 ## 樣式規則（Tailwind 4，全域樣式只在 `src/assets/main.css`）
 

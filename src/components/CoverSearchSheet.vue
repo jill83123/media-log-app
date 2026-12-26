@@ -69,6 +69,19 @@ const noWorker = computed(() => !settings.workerUrl())
 const sourceLabel = (id: string) => SOURCE_LIST.find((s) => s.id === id)?.label ?? id
 let ctrl: AbortController | undefined
 
+async function hydrateDetailCovers(rows: SearchResult[]) {
+  const targets = rows.filter((r) => (r.source === 'bookwalker' || r.source === 'kingstone') && r.url)
+  await Promise.all(
+    targets.map(async (r) => {
+      const more: Partial<SearchResult> = await fetchDetail(settings.workerUrl(), r).catch(() => ({}))
+      if (!more.cover) return
+      const i = results.value.findIndex((x) => x.source === r.source && x.id === r.id)
+      const current = results.value[i]
+      if (current) results.value[i] = { ...current, cover: more.cover }
+    }),
+  )
+}
+
 async function run() {
   const q = term.value.trim()
   if (!q || !kind.value || noWorker.value) return
@@ -86,6 +99,7 @@ async function run() {
     const convRoles = (roles?: CreatorRoles) => roles && (Object.fromEntries(Object.entries(roles).map(([k, v]) => [k, conv(v)])) as CreatorRoles)
     results.value = r.results.map((x) => (x.source === 'bangumi' || x.source === 'douban' ? { ...x, title: conv(x.title), creators: x.creators && conv(x.creators), roles: convRoles(x.roles) } : x))
     errors.value = r.errors
+    void hydrateDetailCovers(results.value)
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
     results.value = []
@@ -128,11 +142,12 @@ const titleDiffers = computed(() => !!chosen.value && chosen.value.title.trim() 
 
 async function pick(r: SearchResult) {
   picking.value = r.source + r.id
-  // the list often lacks the author or cover; the detail page can fill them in
-  const more: Partial<SearchResult> = (props.coverOnly ? !r.cover : !(r.creators || r.roles) || !r.cover) && r.url ? await fetchDetail(settings.workerUrl(), r).catch(() => ({})) : {}
+  // 搜尋卡片常是縮圖；書籍來源選取時再抓商品頁，優先取得較大的 og:image。
+  const needsDetailCover = r.source === 'bookwalker' || r.source === 'kingstone'
+  const more: Partial<SearchResult> = (props.coverOnly ? !r.cover : needsDetailCover || !(r.creators || r.roles) || !r.cover) && r.url ? await fetchDetail(settings.workerUrl(), r).catch(() => ({})) : {}
   picking.value = ''
   if (props.coverOnly) {
-    const url = r.cover || more.cover
+    const url = more.cover || r.cover
     if (!url) return ui.toast('這個結果沒有圖片', 'error')
     saving.value = true
     const cover = await keepCover(url)
@@ -144,7 +159,7 @@ async function pick(r: SearchResult) {
   }
   const ext: Record<string, string> = r.source === 'openlibrary' ? {} : { [r.source]: r.id }
   const roles = rolesOf({ creators: r.creators || more.creators, roles: r.roles || more.roles, type: r.type ?? kind.value })
-  chosen.value = { title: r.title, cover: r.cover || more.cover, roles, eps: r.eps, ext }
+  chosen.value = { title: r.title, cover: more.cover || r.cover, roles, eps: r.eps, ext }
   take.value = props.editing ? { title: false, cover: false, total: false } : { title: true, cover: true, total: true }
   // on a work that already exists nothing is ticked for the user, so what was set by hand is not written over
   rolesOn.value = props.editing ? [] : defaultRoles(roles, r.type ?? kind.value)

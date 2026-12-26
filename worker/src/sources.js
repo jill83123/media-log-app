@@ -66,7 +66,7 @@ export function parseBangumi(json, fallbackType) {
       id: String(s.id),
       title: s.name_cn || s.name,
       originalTitle: s.name_cn ? s.name : undefined,
-      cover: https(s.images?.common ?? s.images?.large),
+      cover: https(s.images?.large ?? s.images?.common),
       // everything the page names, so the app can let the user choose which to keep
       roles: rolesOf({ author: pick('作者', '原作'), director: pick('导演'), studio: pick('动画制作', '制作'), publisher: pick('出版社') }),
       // the text used when the app does not offer a choice: films lead with the director, books with the author; anime lead with the studio (动画制作), and the original work comes last
@@ -130,7 +130,7 @@ export function parseDoubanSuggest(list, fallbackType) {
       id: String(x.id),
       title: x.title,
       originalTitle: x.sub_title || undefined,
-      cover: https(x.img?.replace('s_ratio_poster', 'm_ratio_poster')),
+      cover: https(x.img?.replace('s_ratio_poster', 'l_ratio_poster')),
       year: x.year || undefined,
       type: x.episode ? 'series' : fallbackType === 'anime' ? 'anime' : 'movie',
       url: `https://movie.douban.com/subject/${x.id}/`,
@@ -317,7 +317,7 @@ export async function search(q, type, sources) {
 }
 
 // ---------- detail pages ----------
-const DETAIL_HOSTS = ['book.douban.com', 'movie.douban.com', 'www.books.com.tw', 'www.kingstone.com.tw', 'www.goodreads.com', 'openlibrary.org']
+const DETAIL_HOSTS = ['book.douban.com', 'movie.douban.com', 'www.books.com.tw', 'www.bookwalker.com.tw', 'www.kingstone.com.tw', 'www.goodreads.com', 'openlibrary.org']
 
 /** author and cover from a page's JSON-LD, falling back to og: meta tags (summary, year and ISBN are read too, but not sent on) */
 export function parseDetail(html) {
