@@ -28,6 +28,7 @@ type Form = Partial<Work> & { title: string; type: WorkType; tagIds: string[] }
 const form = ref<Form>({ title: '', type: '' as WorkType, tagIds: [] })
 const status = ref<Status>('todo')
 const progress = ref<Progress>(emptyProgress('集'))
+const unitPicked = ref(false)
 const fileEl = ref<HTMLInputElement>()
 const tagsOpen = ref(false)
 const seriesOpen = ref(false)
@@ -75,7 +76,10 @@ onMounted(() => {
 
 function setType(t: WorkType) {
   form.value.type = t
-  if (!editingId.value) progress.value = { ...progress.value, unit: typeUnit(t) }
+  if (!editingId.value && !unitPicked.value) {
+    const unit = typeUnit(t)
+    progress.value = { ...progress.value, unit, ...(unit === '%' && { total: 100 }) }
+  }
 }
 
 async function pickFile(e: Event) {
@@ -194,7 +198,7 @@ async function removeThis() {
 
   <NamePickSheet v-model:open="tagsOpen" v-model="form.tagIds" title="標籤" multiple :items="tagItems" :create="createTag" />
   <NamePickSheet v-model:open="seriesOpen" v-model="seriesModel" title="系列" none-label="不屬於系列" :items="seriesItems" :create="createSeries" />
-  <ProgressSheet v-model:open="progressOpen" v-model="progress" :no-current="!!editingId" />
+  <ProgressSheet v-model:open="progressOpen" v-model="progress" :no-current="!!editingId" @update:model-value="unitPicked = true" />
   <PickSheet v-model:open="typeOpen" :model-value="form.type" title="類型" :items="workTypes(form.type)" @pick="(v: string) => setType(v)" />
   <PickSheet v-model:open="statusOpen" :model-value="status" title="狀態" :items="STATUSES" @pick="(v: string) => (status = v as Status)" />
   <PopupDialog v-model="coverMenu">

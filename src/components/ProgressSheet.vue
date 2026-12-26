@@ -34,10 +34,15 @@ const error = computed(() => {
   return ''
 })
 
+function setUnit(u: string) {
+  draft.value.unit = u
+  if (u === '%') draft.value.total = 100
+}
+
 async function customUnit() {
   const v = await ui.prompt('自訂單位', { placeholder: '例如：卷、小時' })
   if (!v) return
-  draft.value.unit = v
+  setUnit(v)
   if (!settings.s.units.includes(v)) settings.s.units.push(v)
 }
 
@@ -81,7 +86,7 @@ function save() {
             :key="u"
             class="chip"
             :class="[draft.unit === u && 'chip-on', u.length === 1 && 'min-w-9 justify-center !px-0']"
-            @click="draft.unit = u"
+            @click="setUnit(u)"
           >
             {{ u }}
           </button>

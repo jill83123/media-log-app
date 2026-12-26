@@ -33,11 +33,17 @@ const progressError = computed(() => {
   const p = draft.value.progress
   return !p.infinite && p.total > 0 && p.total < p.current ? `總進度不能小於目前進度 ${p.current}` : ''
 })
+function setUnit(u: string) {
+  draft.value.progress.unit = u
+  if (u === '%') draft.value.progress.total = 100
+  unitOpen.value = false
+}
+
 async function customUnit() {
   unitOpen.value = false
   const v = await ui.prompt('自訂單位', { placeholder: '例如：卷、小時' })
   if (!v) return
-  draft.value.progress.unit = v
+  setUnit(v)
   if (!settings.s.units.includes(v)) settings.s.units.push(v)
 }
 
@@ -126,7 +132,7 @@ async function save() {
       <div v-if="open && unitOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4" @click.self="unitOpen = false" @keydown.esc="unitOpen = false">
         <ul class="card max-h-[calc(var(--pop-h,100dvh)-10rem)] w-full max-w-[22rem] divide-y divide-line overflow-y-auto p-0 shadow-xl" role="dialog" aria-label="單位">
           <li v-for="u in settings.s.units" :key="u">
-            <button class="flex w-full items-center justify-between px-4 py-3 text-left" @click="((draft.progress.unit = u), (unitOpen = false))">
+            <button class="flex w-full items-center justify-between px-4 py-3 text-left" @click="setUnit(u)">
               <span class="font-semibold">{{ u }}</span>
               <Check v-if="draft.progress.unit === u" :size="18" class="shrink-0 text-primary" />
             </button>

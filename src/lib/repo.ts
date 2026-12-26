@@ -7,7 +7,7 @@ import { pruneLocalImages } from './imageGc'
 const now = () => Date.now()
 
 export function emptyProgress(unit = '集'): Progress {
-  return { current: 0, total: 0, unit, infinite: false }
+  return { current: 0, total: unit === '%' ? 100 : 0, unit, infinite: false }
 }
 
 export async function put<K extends TableName>(name: K, row: TableMap[K]): Promise<void> {
