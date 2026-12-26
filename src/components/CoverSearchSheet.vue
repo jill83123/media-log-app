@@ -238,7 +238,7 @@ const saving = ref(false)
     </div>
     <template v-else>
       <!-- one row that scrolls sideways, so it stays a single quiet line above the box -->
-      <div v-drag-scroll class="scrollbar-none -mx-5 mb-3 flex shrink-0 gap-2 overflow-x-auto px-5 pb-1">
+      <div v-drag-scroll class="scrollbar-none -mx-5 -mt-1 mb-3 flex shrink-0 gap-2 overflow-x-auto px-5 py-1">
         <button v-for="k in kinds" :key="k.value" type="button" class="chip shrink-0" :class="kind === k.value && 'chip-on'" @click="pickKind(k.value)">{{ k.label }}</button>
       </div>
       <form class="mb-3 flex gap-2" @submit.prevent="run">
@@ -250,7 +250,7 @@ const saving = ref(false)
       </form>
       <p v-if="kind" class="-mt-1 mb-3 flex items-center gap-3 px-1 text-xs text-muted">
         <span class="min-w-0 truncate">來源：{{ activeSources || '未開啟任何來源' }}</span>
-        <RouterLink to="/settings/sources" class="shrink-0 text-primary" @click="open = false">設定</RouterLink>
+        <RouterLink :to="{ path: '/settings/sources', query: kind ? { type: kind } : {} }" class="shrink-0 text-primary" @click="open = false">設定</RouterLink>
       </p>
       <p v-if="!kind && !searched && !loading" class="grid flex-1 place-items-center pb-16 text-center text-sm text-muted">選好類型，輸入名稱後搜尋</p>
       <div v-if="loading" class="grid place-items-center py-12 text-muted"><LoaderCircle :size="28" class="animate-spin" /></div>

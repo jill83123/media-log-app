@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { defaultSourcesFor, SOURCE_LIST, sourcesFor, suitableSourcesFor, type SourceId } from '@/lib/search'
 import { workTypes } from '@/lib/meta'
 import { useSettings } from '@/stores/settings'
@@ -8,12 +9,19 @@ import { GripVertical, RotateCcw } from '@/lib/uiIcons'
 import PageHeader from '@/components/PageHeader.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 
+const route = useRoute()
 const window = globalThis.window
 const settings = useSettings()
 const ui = useUi()
 const types = computed(() => workTypes())
-/** the kind of work whose sources are being set */
-const cur = ref<string>(types.value[0]?.value ?? 'anime')
+/** the kind of work whose sources are being set: comes from ?type= when opened from the search sheet */
+const cur = ref<string>(types.value.find((t) => t.value === route.query.type)?.value ?? types.value[0]?.value ?? 'anime')
+watch(
+  () => route.query.type,
+  (t) => {
+    if (typeof t === 'string' && types.value.some((x) => x.value === t)) cur.value = t
+  },
+)
 
 const mine = () => settings.s.sourcesByType as Record<string, SourceId[]>
 /** this type's sources that are on, in its order */
@@ -67,7 +75,7 @@ async function reset() {
   </PageHeader>
   <p class="-mt-1 mb-3 px-1 text-xs text-muted">每種類型各自設定，只列出適合的來源；開啟的可拖動排序。</p>
 
-  <div v-drag-scroll class="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
+  <div v-drag-scroll class="scrollbar-none -mx-4 -mt-1 mb-3 flex gap-2 overflow-x-auto px-4 py-1">
     <button v-for="t in types" :key="t.value" class="chip shrink-0" :class="cur === t.value && 'chip-on'" @click="cur = t.value">{{ t.label }}</button>
   </div>
 

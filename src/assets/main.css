@@ -85,12 +85,9 @@ html {
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-  border-radius: 0.5rem;
 }
 .input:focus-visible {
   outline: none;
-  /* keep the field's own corners; the rule above would square them off and leave odd bits at the corners of the glow */
-  border-radius: 1rem;
 }
 /* a field made of a box holding a bare input (an icon and the text, like the search): the box shows the focus, the bare input inside draws nothing */
 .input:not(input, textarea):focus-within {
