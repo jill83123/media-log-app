@@ -228,7 +228,7 @@ const saving = ref(false)
             <ToggleSwitch v-model="take.cover" label="封面" :class="!chosen.cover && 'pointer-events-none opacity-40'" />
           </div>
           <!-- the picture itself under the title, only when the site has one -->
-          <WorkCover v-if="chosen.cover" :src="shownImage(settings.workerUrl(), chosen.cover)" :title="chosen.title" no-cache class="h-20 w-14" />
+          <WorkCover v-if="chosen.cover" :src="shownImage(settings.workerUrl(), chosen.cover)" :title="chosen.title" no-cache :thumb="56" class="h-20 w-14" />
         </li>
       </ul>
       <div class="grid grid-cols-2 gap-2">
@@ -283,7 +283,7 @@ const saving = ref(false)
           <ul v-if="!isClosed(g)" class="space-y-3">
             <li v-for="r in g.items" :key="r.source + r.id">
               <button class="card flex w-full gap-3 text-left transition active:scale-[0.99]" :disabled="!!picking" @click="pick(r)">
-                <WorkCover :src="shownImage(settings.workerUrl(), r.cover)" :title="r.title" no-cache class="h-20 w-14 shrink-0" />
+                <WorkCover :src="shownImage(settings.workerUrl(), r.cover)" :title="r.title" no-cache :thumb="56" class="h-20 w-14 shrink-0" />
                 <div class="min-w-0 flex-1">
                   <p class="font-semibold">{{ r.title }}</p>
                   <p v-if="summary(r)" class="mt-1 text-xs text-muted">{{ summary(r) }}</p>

@@ -3,8 +3,8 @@ import { useCover } from '@/lib/covers'
 import { ImageOff } from '@/lib/uiIcons'
 
 /** noCache: a picture not saved into a work yet (search results); the service worker keeps only the ones that send no-referrer */
-const { src, iconSize = 16, noCache = false } = defineProps<{ src?: string; title?: string; iconSize?: number; noCache?: boolean }>()
-const url = useCover(() => src)
+const { src, iconSize = 16, noCache = false, thumb = false } = defineProps<{ src?: string; title?: string; iconSize?: number; noCache?: boolean; thumb?: boolean | number }>()
+const url = useCover(() => src, { thumb, noCache })
 </script>
 
 <template>

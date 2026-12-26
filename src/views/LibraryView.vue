@@ -353,7 +353,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
   <ul v-if="tagName" class="space-y-2.5">
     <li v-for="{ work: w, rating } in tagWorks" :key="w.id">
       <RouterLink :to="`/work/${w.id}`" class="card flex h-[72px] items-center gap-3 overflow-hidden px-3">
-        <WorkCover :src="w.cover" :title="w.title" :icon-size="13" class="h-[52px] w-[37px] shrink-0" />
+        <WorkCover :src="w.cover" :title="w.title" :icon-size="13" :thumb="37" class="h-[52px] w-[37px] shrink-0" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm leading-tight font-medium">{{ w.title }}</p>
           <p v-if="w.creators" class="mt-px truncate text-xs leading-tight text-muted">{{ w.creators }}</p>
@@ -370,7 +370,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
       <ul class="space-y-2.5">
         <li v-for="{ work, record, rounds } in g.items" :key="work.id + (record?.id ?? '')">
           <RouterLink :to="`/work/${work.id}`" class="card flex h-[72px] items-center gap-3 overflow-hidden px-3">
-            <WorkCover :src="work.cover" :title="work.title" :icon-size="13" class="h-[52px] w-[37px] shrink-0" />
+            <WorkCover :src="work.cover" :title="work.title" :icon-size="13" :thumb="37" class="h-[52px] w-[37px] shrink-0" />
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm leading-tight font-medium">{{ work.title }}</p>
               <p v-if="metaLine(work, record, rounds)" class="mt-px text-xs leading-tight text-muted">{{ metaLine(work, record, rounds) }}</p>

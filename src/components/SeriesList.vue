@@ -94,7 +94,7 @@ function gridDown(e: PointerEvent, id: string) {
       @click.capture="swallowClick"
     >
       <RouterLink :to="`/series/${r.id}`" draggable="false" class="card flex h-16 items-center gap-3 overflow-hidden pl-3 transition-[scale,box-shadow] duration-200" :class="editing ? 'pointer-events-none pr-12' : 'pr-3'">
-        <WorkCover :src="r.cover" :title="r.name" :icon-size="13" class="h-11 w-[31px] shrink-0" />
+        <WorkCover :src="r.cover" :title="r.name" :icon-size="13" :thumb="31" class="h-11 w-[31px] shrink-0" />
         <p class="min-w-0 flex-1 truncate text-sm font-medium">{{ r.name }}<span class="ml-2 text-xs font-normal text-muted">{{ r.count }}</span></p>
         <RatingBadge v-if="r.rating != null" :value="r.rating" class="shrink-0 text-xs leading-none" />
       </RouterLink>
