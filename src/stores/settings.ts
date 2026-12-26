@@ -25,6 +25,8 @@ export interface LocalSettings {
   workerUrl: string
   /** per kind of work: the search sources that are on, in the user's order (a type not listed uses the default list, see lib/search) */
   sourcesByType: Record<string, string[]>
+  /** per kind of work: display order of all suitable sources (including turned-off ones) */
+  sourceOrderByType: Record<string, string[]>
   /** the data file in the app's hidden Drive folder */
   dataFileId: string
   lastSyncAt: number
@@ -65,6 +67,7 @@ const defaults: LocalSettings = {
   deviceId: '',
   workerUrl: '',
   sourcesByType: {},
+  sourceOrderByType: {},
   dataFileId: '',
   lastSyncAt: 0,
   sharedAt: {},

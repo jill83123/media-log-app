@@ -29,25 +29,43 @@ const mine = () => settings.s.sourcesByType as Record<string, SourceId[]>
 const on = computed(() => sourcesFor(cur.value, mine()))
 const defaults = computed(() => defaultSourcesFor(cur.value))
 const info = (id: SourceId) => SOURCE_LIST.find((s) => s.id === id)!
-/** every source: the ones that are on in order, then the ones that are off */
+
+function defaultAllOrder(type: string): SourceId[] {
+  const suitable = suitableSourcesFor(type)
+  const defs = defaultSourcesFor(type).filter((id) => suitable.includes(id))
+  return [...defs, ...suitable.filter((id) => !defs.includes(id))]
+}
+
+const allOrder = computed<SourceId[]>(() => {
+  const suitable = suitableSourcesFor(cur.value)
+  const saved = (settings.s.sourceOrderByType[cur.value] ?? []) as SourceId[]
+  const base = saved.length
+    ? saved.filter((id) => suitable.includes(id))
+    : [...on.value, ...suitable.filter((id) => !on.value.includes(id))]
+  return [...base, ...suitable.filter((id) => !base.includes(id))]
+})
+
+/** every source, whether on or off, can be dragged to reorder */
 const sourceRows = ref<HTMLElement>()
-const { shown: orderedOn, dragging, start: startDrag } = useReorder(sourceRows, on, { idOf: (id) => id, commit: save, itemSelector: '[data-on]' })
-const rows = computed(() => [
-  ...orderedOn.value.map((id) => ({ ...info(id), on: true })),
-  ...SOURCE_LIST.filter((s) => suitableSourcesFor(cur.value).includes(s.id) && !orderedOn.value.includes(s.id)).map((s) => ({ ...s, on: false })),
-])
-const isDefault = (type: string) => !settings.s.sourcesByType[type] || settings.s.sourcesByType[type]!.join() === defaultSourcesFor(type).join()
+const { shown: orderedAll, dragging, start: startDrag } = useReorder(sourceRows, allOrder, { idOf: (id) => id, commit: saveOrder })
+const rows = computed(() => orderedAll.value.map((id) => ({ ...info(id), on: on.value.includes(id) })))
+const isDefault = (type: string) =>
+  (!settings.s.sourcesByType[type] || settings.s.sourcesByType[type]!.join() === defaultSourcesFor(type).join()) &&
+  (!settings.s.sourceOrderByType[type] || settings.s.sourceOrderByType[type]!.join() === defaultAllOrder(type).join())
 const anyChanged = computed(() => types.value.some((t) => !isDefault(t.value)))
 
-function save(list: SourceId[]): void {
-  settings.s.sourcesByType = { ...settings.s.sourcesByType, [cur.value]: list }
+function saveOrder(list: SourceId[]): void {
+  settings.s.sourceOrderByType = { ...settings.s.sourceOrderByType, [cur.value]: list }
+  settings.s.sourcesByType = { ...settings.s.sourcesByType, [cur.value]: list.filter((id) => on.value.includes(id)) }
 }
 function toggle(id: SourceId, v: boolean) {
-  save(v ? [...on.value, id] : on.value.filter((x) => x !== id))
+  const nextOn = allOrder.value.filter((x) => (x === id ? v : on.value.includes(x)))
+  settings.s.sourcesByType = { ...settings.s.sourcesByType, [cur.value]: nextOn }
 }
 async function reset() {
   if (!(await ui.confirm('還原所有類型的預設來源與順序？', { confirmText: '還原' }))) return
   settings.s.sourcesByType = {}
+  settings.s.sourceOrderByType = {}
   ui.toast('已還原預設', 'success')
 }
 </script>
@@ -60,16 +78,15 @@ async function reset() {
     <button v-for="t in types" :key="t.value" class="chip shrink-0" :class="cur === t.value && 'chip-on'" @click="cur = t.value">{{ t.label }}</button>
   </div>
 
-  <TransitionGroup ref="sourceRows" tag="ul" :name="dragging ? 'reorder' : 'none'" class="card inset-divide relative mb-3 overflow-hidden p-0">
-    <li v-for="r in rows" :key="r.id" :data-on="r.on || undefined" class="relative flex items-center gap-2 bg-surface px-5 py-3" :class="dragging === r.id && 'z-10 scale-[1.02] bg-surface-2 shadow-lg transition-none!'">
+  <TransitionGroup ref="sourceRows" tag="ul" :name="dragging ? 'reorder' : 'none'" class="card inset-divide relative mb-3 p-0">
+    <li v-for="r in rows" :key="r.id" class="relative flex items-center gap-2 px-5 py-3 transition-shadow" :class="dragging === r.id && 'z-10 rounded-xl bg-surface shadow-lg transition-none!'">
       <div class="min-w-0 flex-1" :class="!r.on && 'opacity-50'">
         <p>{{ r.label }}<span v-if="!defaults.includes(r.id)" class="ml-1.5 text-xs text-muted">（預設關閉）</span></p>
         <p class="mt-0.5 text-xs text-muted">{{ r.hint }}</p>
       </div>
-      <button v-if="r.on" class="touch-none px-1 py-2 text-muted" aria-label="拖動排序" @pointerdown.prevent="startDrag($event, r.id)"><GripVertical :size="18" /></button>
+      <span class="icon-btn cursor-grab touch-none border-0 bg-transparent text-muted select-none active:cursor-grabbing" aria-label="拖動調整順序" role="button" @pointerdown.prevent="startDrag($event, r.id)"><GripVertical :size="18" /></span>
       <ToggleSwitch class="ml-2" :model-value="r.on" :label="r.label" @update:model-value="toggle(r.id, $event)" />
     </li>
   </TransitionGroup>
   <p v-if="!on.length" class="mb-5 px-1 text-xs text-danger">這個類型沒有開啟任何來源，搜尋不會有結果。</p>
 </template>
-

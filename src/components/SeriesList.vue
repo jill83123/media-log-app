@@ -89,7 +89,7 @@ function gridDown(e: PointerEvent, id: string) {
       v-for="r in shown"
       :key="r.id"
       class="relative select-none [-webkit-touch-callout:none]"
-      :class="dragging === r.id && 'z-10 transition-none! [&>a]:!scale-[1.02] [&>a]:!shadow-xl'"
+      :class="dragging === r.id && 'z-10 transition-none! [&>a]:!bg-surface [&>a]:!shadow-lg'"
       @pointerdown="press"
       @click.capture="swallowClick"
     >

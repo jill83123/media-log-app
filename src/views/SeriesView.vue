@@ -284,7 +284,7 @@ async function del() {
       class="select-none [-webkit-touch-callout:none]"
       :class="[
         settling === work.id && 'transition-[translate] duration-200 ease-out',
-        dragging === work.id && ['relative z-10 transition-none!', view === 'grid' ? '[&>a]:!scale-105 [&_.lift]:!shadow-xl' : '[&>a]:!scale-[1.03] [&>a]:!bg-surface [&>a]:!shadow-xl'],
+        dragging === work.id && ['relative z-10 transition-none!', view === 'grid' ? '[&>a]:!scale-105 [&_.lift]:!shadow-xl' : '[&>a]:!bg-surface [&>a]:!shadow-lg'],
       ]"
       @pointerdown="press($event, work.id)"
       @contextmenu.prevent
