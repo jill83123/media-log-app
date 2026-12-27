@@ -30,12 +30,17 @@ describe('sources by type', () => {
     expect(sourcesFor('manga')).toContain('kingstone')
     expect(defaultSourcesFor('book')).not.toContain('books')
   })
-  it('shares one source list for manga, novel and book', () => {
-    const mine: Record<string, SourceId[]> = { book: ['kingstone', 'books'] }
+  it('offers the same sources for manga, novel and book, but keeps each type on/off and order apart', () => {
+    expect(suitableSourcesFor('manga')).toEqual(suitableSourcesFor('novel'))
+    expect(suitableSourcesFor('book')).toEqual(suitableSourcesFor('manga'))
+    const mine: Record<string, SourceId[]> = { manga: ['kingstone', 'books'] }
     expect(sourcesFor('manga', mine)).toEqual(['kingstone', 'books'])
-    expect(sourcesFor('novel', mine)).toEqual(['kingstone', 'books'])
-    expect(sourcesFor('book', mine)).toEqual(['kingstone', 'books'])
-    expect(suitableSourcesFor('manga')).toEqual(suitableSourcesFor('book'))
+    expect(sourcesFor('novel', mine)).toEqual(defaultSourcesFor('novel'))
+    expect(sourcesFor('book', mine)).toEqual(defaultSourcesFor('book'))
+  })
+  it('leaves Bangumi off by default for manga, novel and book only', () => {
+    for (const type of ['manga', 'novel', 'book']) expect(sourcesFor(type)).not.toContain('bangumi')
+    for (const type of ['anime', 'series', 'movie']) expect(sourcesFor(type)).toContain('bangumi')
   })
   it('keeps the user order and drops sources that do not suit the type', () => {
     expect(sourcesFor('manga', { manga: ['kingstone', 'gamer', 'bangumi'] })).toEqual(['kingstone', 'bangumi'])

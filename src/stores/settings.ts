@@ -102,12 +102,6 @@ function read(): LocalSettings {
     }
     if (!Number.isInteger(saved.rolloverHour) || saved.rolloverHour < 0 || saved.rolloverHour > 12)
       delete saved.rolloverHour
-    // manga, novel and book now share the 書籍 source setting (key 'book'): keep an older per-type choice if it is unset
-    for (const key of ['sourcesByType', 'sourceOrderByType']) {
-      const map = saved[key]
-      if (map && typeof map === 'object' && !Array.isArray(map) && !map.book && (map.manga || map.novel))
-        map.book = map.manga ?? map.novel
-    }
     return { ...defaults, ...saved } as LocalSettings
   } catch {
     return { ...defaults }

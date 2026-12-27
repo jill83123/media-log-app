@@ -103,33 +103,33 @@ export function findExisting(works: Work[], r: SearchResult): Work | undefined {
   return works.find((w) => key && w.ext?.[key] === r.id)
 }
 
-/** manga, novel and book share one source setting */
-const BOOK_TYPES = ['manga', 'novel', 'book']
-/** the key in sourcesByType / sourceOrderByType a type is set under */
-export const sourceGroup = (type: string): string => (BOOK_TYPES.includes(type) ? 'book' : type)
+/** manga, novel and book offer the same sources, but each keeps its own on/off and order */
+const BOOK_SOURCES: SourceId[] = ['books', 'bookwalker', 'kingstone', 'bangumi', 'goodreads', 'douban', 'openlibrary']
 /** the sources that make sense for each kind of work (the rest are not listed in settings) */
 const SUITABLE_BY_TYPE: Partial<Record<string, SourceId[]>> = {
   anime: ['gamer', 'bangumi', 'douban'],
   series: ['douban', 'bangumi'],
   movie: ['douban', 'bangumi'],
-  book: ['books', 'bookwalker', 'kingstone', 'bangumi', 'goodreads', 'douban', 'openlibrary'],
+  manga: BOOK_SOURCES,
+  novel: BOOK_SOURCES,
+  book: BOOK_SOURCES,
 }
-/** the ones asked by default, in order (Douban only where nothing else covers the kind) */
+/** the ones asked by default, in order (Douban only where nothing else covers the kind); Bangumi starts off for the book types */
 const DEFAULTS_BY_TYPE: Partial<Record<string, SourceId[]>> = {
   anime: ['gamer', 'bangumi'],
   series: ['douban', 'bangumi'],
   movie: ['douban', 'bangumi'],
-  book: ['bookwalker', 'kingstone', 'bangumi'],
+  manga: ['bookwalker', 'kingstone'],
+  novel: ['bookwalker', 'kingstone'],
+  book: ['bookwalker', 'kingstone'],
 }
-export const suitableSourcesFor = (type: string): SourceId[] => [...(SUITABLE_BY_TYPE[sourceGroup(type)] ?? SOURCE_LIST.map((s) => s.id))]
+export const suitableSourcesFor = (type: string): SourceId[] => [...(SUITABLE_BY_TYPE[type] ?? SOURCE_LIST.map((s) => s.id))]
 /** a custom type has no known fit, so it starts with every source off; the user picks what to ask */
-export const defaultSourcesFor = (type: string): SourceId[] => [...(DEFAULTS_BY_TYPE[sourceGroup(type)] ?? [])]
+export const defaultSourcesFor = (type: string): SourceId[] => [...(DEFAULTS_BY_TYPE[type] ?? [])]
 /** the sources to ask for this kind of work, in order: the user's own list for the type, else the default one */
 export const sourcesFor = (type: string, mine: Record<string, SourceId[]> = {}): SourceId[] => {
   const ok = suitableSourcesFor(type)
-  const key = sourceGroup(type)
-  const saved = mine[key] ?? (key === 'book' ? (mine.manga ?? mine.novel) : undefined)
-  return (saved ?? defaultSourcesFor(type)).filter((s) => ok.includes(s))
+  return (mine[type] ?? defaultSourcesFor(type)).filter((s) => ok.includes(s))
 }
 
 /** Douban pictures refuse to load on other sites: they go through the Worker, which fetches them with Douban's own Referer */

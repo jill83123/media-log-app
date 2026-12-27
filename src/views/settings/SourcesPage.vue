@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { defaultSourcesFor, SOURCE_LIST, sourceGroup, sourcesFor, suitableSourcesFor, type SourceId } from '@/lib/search'
+import { defaultSourcesFor, SOURCE_LIST, sourcesFor, suitableSourcesFor, type SourceId } from '@/lib/search'
 import { workTypes } from '@/lib/meta'
 import { useSettings } from '@/stores/settings'
 import { useUi } from '@/stores/ui'
@@ -14,7 +14,7 @@ const route = useRoute()
 const window = globalThis.window
 const settings = useSettings()
 const ui = useUi()
-/** every kind of work has its own tab; manga, novel and book are listed separately but share the same sources */
+/** every kind of work keeps its own on/off and order; manga, novel and book just offer the same sources */
 const types = computed(() => workTypes())
 const tabFor = (t: unknown) =>
   typeof t === 'string' ? types.value.find((x) => x.value === t)?.value : undefined
@@ -41,7 +41,7 @@ function defaultAllOrder(type: string): SourceId[] {
 
 const allOrder = computed<SourceId[]>(() => {
   const suitable = suitableSourcesFor(cur.value)
-  const saved = (settings.s.sourceOrderByType[sourceGroup(cur.value)] ?? []) as SourceId[]
+  const saved = (settings.s.sourceOrderByType[cur.value] ?? []) as SourceId[]
   const base = saved.length
     ? saved.filter((id) => suitable.includes(id))
     : [...on.value, ...suitable.filter((id) => !on.value.includes(id))]
@@ -52,22 +52,18 @@ const allOrder = computed<SourceId[]>(() => {
 const sourceRows = ref<HTMLElement>()
 const { shown: orderedAll, dragging, start: startDrag } = useReorder(sourceRows, allOrder, { idOf: (id) => id, commit: saveOrder })
 const rows = computed(() => orderedAll.value.map((id) => ({ ...info(id), on: on.value.includes(id) })))
-const isDefault = (type: string) => {
-  const key = sourceGroup(type)
-  return (
-    (!settings.s.sourcesByType[key] || settings.s.sourcesByType[key]!.join() === defaultSourcesFor(type).join()) &&
-    (!settings.s.sourceOrderByType[key] || settings.s.sourceOrderByType[key]!.join() === defaultAllOrder(type).join())
-  )
-}
+const isDefault = (type: string) =>
+  (!settings.s.sourcesByType[type] || settings.s.sourcesByType[type]!.join() === defaultSourcesFor(type).join()) &&
+  (!settings.s.sourceOrderByType[type] || settings.s.sourceOrderByType[type]!.join() === defaultAllOrder(type).join())
 const curChanged = computed(() => !isDefault(cur.value))
 
 function saveOrder(list: SourceId[]): void {
-  const key = sourceGroup(cur.value)
+  const key = cur.value
   settings.s.sourceOrderByType = { ...settings.s.sourceOrderByType, [key]: list }
   settings.s.sourcesByType = { ...settings.s.sourcesByType, [key]: list.filter((id) => on.value.includes(id)) }
 }
 function toggle(id: SourceId, v: boolean) {
-  const key = sourceGroup(cur.value)
+  const key = cur.value
   const order = allOrder.value
   const nextOn = order.filter((x) => (x === id ? v : on.value.includes(x)))
   // remember the full order before `on` changes, otherwise an unset order would fall back to [on…, off…] and move the toggled row
@@ -78,13 +74,11 @@ function toggle(id: SourceId, v: boolean) {
 async function reset() {
   const label = types.value.find((t) => t.value === cur.value)?.label ?? cur.value
   if (!(await ui.confirm(`還原「${label}」的預設來源與順序？`, { confirmText: '還原' }))) return
-  const keys = sourceGroup(cur.value) === 'book' ? ['book', 'manga', 'novel'] : [cur.value]
+  const key = cur.value
   const nextSources = { ...settings.s.sourcesByType }
   const nextOrder = { ...settings.s.sourceOrderByType }
-  for (const k of keys) {
-    delete nextSources[k]
-    delete nextOrder[k]
-  }
+  delete nextSources[key]
+  delete nextOrder[key]
   settings.s.sourcesByType = nextSources
   settings.s.sourceOrderByType = nextOrder
   ui.toast('已還原預設', 'success')
