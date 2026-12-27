@@ -249,7 +249,7 @@ export function parseKingstone(html, fallbackType = 'book') {
       cover: https(decodeEntities(img)),
       creators: author || undefined,
       roles,
-      type: fallbackType === 'novel' ? 'novel' : 'book',
+      type: isBookish(fallbackType) ? fallbackType : 'book',
       url: `https://www.kingstone.com.tw/basic/${id}/`,
     })
   }

@@ -24,7 +24,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 ## Stores `src/stores/`（Pinia）
 
 - `data.ts` `useData`：所有未刪除列的記憶體快取（works/series/records/notes/progressLogs/tags/categories）＋衍生 `workById`、`tagIdsOf`（作品標籤＋所屬系列標籤）、`tagUse`、`tagsByUse`、`latestRecord`、`library`（作品頁清單）。IndexedDB 變動會自動刷新。
-- `settings.ts` `useSettings`：本機設定 `s`（theme、themeColor、ratings、types、units、workerUrl、sourcesByType、libraryView、rolloverHour、提醒…，存 localStorage）；`sharedValues/applyShared` 供同步共用設定（ratings、units、types、rolloverHour）。
+- `settings.ts` `useSettings`：本機設定 `s`（theme、themeColor、ratings、types、units、workerUrl、sourcesByType、libraryView、rolloverHour、提醒…，存 localStorage）；`sharedValues/applyShared` 供同步共用設定（ratings、units、types、rolloverHour、sourcesByType、sourceOrderByType）。
 - `day.ts` `useDay`：在換日時刻切換 app 的「今天」，跨日或新的一天首次開啟時以吐司提示已換日。
 - `sync.ts` `useSync`：Google 同步狀態與動作（connect/syncNow/備份/還原），開啟、變更後、離開時自動同步；開啟後第一次同步時 `startupLock` 期間可瀏覽但擋編輯（最多 6 秒，離線不擋；新增編輯入口要先 `guardEdit()`，編輯頁由路由守衛擋），同步中又有編輯會補同步一次；`startupLock`／手動同步（`manualBusy`）時 UiLayer 顯示「同步中」吐司。
 - `push.ts` `usePush`：推播訂閱與提醒開關。
@@ -41,7 +41,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 - `filter.ts`：作品庫篩選（`LibraryFilter`、`matches`、`descendants`、`yearsOf`、`creatorNames` 把作者／製作拆成單一名字）。
 - `seriesList.ts`：系列列表資料（`seriesRows`）。
 - `stats.ts`：統計（`rangeOf`、`itemsOf`、`summarize`、`eventsOf`、`dayCounts`、`heatWeeks`）。
-- `search.ts`：搜尋來源設定與呼叫 Worker（`searchWorks/fetchDetail/toWorkDraft/findExisting/sourcesFor`、`WORKER_URL`、`proxiedImage`；作者／製作的角色 `CREATOR_ROLES/rolesOf/defaultRoles/joinRoles`）。
+- `search.ts`：搜尋來源設定與呼叫 Worker（`searchWorks/fetchDetail/toWorkDraft/findExisting/sourcesFor`、`WORKER_URL`、`proxiedImage`；作者／製作的角色 `CREATOR_ROLES/rolesOf/defaultRoles/joinRoles`；manga/novel/book 各有分頁但共用 `book` 來源設定，`sourceGroup`）。
 - `covers.ts`：封面解析（網址／本機／`drive:<id>` 下載）`useCover`；`image.ts` 壓縮上傳圖；`imageGc.ts` 清掉沒人引用的本機圖。
 - `reminders.ts` 算提醒時段；`push.ts` 瀏覽器端推播＋呼叫 Worker。
 - `themes.ts` 主題色；`chinese.ts` 簡→繁（opencc 延遲載入）；`updater.ts` PWA 更新提示；`demo.ts` 示範資料（DevView 用）。

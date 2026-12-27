@@ -267,5 +267,6 @@ describe('金石堂', () => {
         url: 'https://www.kingstone.com.tw/basic/2018612690128/',
       },
     ])
+    expect(parseKingstone(html, 'manga')[0].type).toBe('manga')
   })
 })

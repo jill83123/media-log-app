@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { defaultSourcesFor, SOURCE_LIST, sourcesFor, suitableSourcesFor, type SourceId } from '@/lib/search'
+import { defaultSourcesFor, SOURCE_LIST, sourceGroup, sourcesFor, suitableSourcesFor, type SourceId } from '@/lib/search'
 import { workTypes } from '@/lib/meta'
 import { useSettings } from '@/stores/settings'
 import { useUi } from '@/stores/ui'
@@ -14,13 +14,17 @@ const route = useRoute()
 const window = globalThis.window
 const settings = useSettings()
 const ui = useUi()
+/** every kind of work has its own tab; manga, novel and book are listed separately but share the same sources */
 const types = computed(() => workTypes())
+const tabFor = (t: unknown) =>
+  typeof t === 'string' ? types.value.find((x) => x.value === t)?.value : undefined
 /** the kind of work whose sources are being set: comes from ?type= when opened from the search sheet */
-const cur = ref<string>(types.value.find((t) => t.value === route.query.type)?.value ?? types.value[0]?.value ?? 'anime')
+const cur = ref<string>(tabFor(route.query.type) ?? types.value[0]?.value ?? 'anime')
 watch(
   () => route.query.type,
   (t) => {
-    if (typeof t === 'string' && types.value.some((x) => x.value === t)) cur.value = t
+    const v = tabFor(t)
+    if (v) cur.value = v
   },
 )
 
@@ -38,7 +42,7 @@ function defaultAllOrder(type: string): SourceId[] {
 
 const allOrder = computed<SourceId[]>(() => {
   const suitable = suitableSourcesFor(cur.value)
-  const saved = (settings.s.sourceOrderByType[cur.value] ?? []) as SourceId[]
+  const saved = (settings.s.sourceOrderByType[sourceGroup(cur.value)] ?? []) as SourceId[]
   const base = saved.length
     ? saved.filter((id) => suitable.includes(id))
     : [...on.value, ...suitable.filter((id) => !on.value.includes(id))]
@@ -49,34 +53,48 @@ const allOrder = computed<SourceId[]>(() => {
 const sourceRows = ref<HTMLElement>()
 const { shown: orderedAll, dragging, start: startDrag } = useReorder(sourceRows, allOrder, { idOf: (id) => id, commit: saveOrder })
 const rows = computed(() => orderedAll.value.map((id) => ({ ...info(id), on: on.value.includes(id) })))
-const isDefault = (type: string) =>
-  (!settings.s.sourcesByType[type] || settings.s.sourcesByType[type]!.join() === defaultSourcesFor(type).join()) &&
-  (!settings.s.sourceOrderByType[type] || settings.s.sourceOrderByType[type]!.join() === defaultAllOrder(type).join())
-const anyChanged = computed(() => types.value.some((t) => !isDefault(t.value)))
+const isDefault = (type: string) => {
+  const key = sourceGroup(type)
+  return (
+    (!settings.s.sourcesByType[key] || settings.s.sourcesByType[key]!.join() === defaultSourcesFor(type).join()) &&
+    (!settings.s.sourceOrderByType[key] || settings.s.sourceOrderByType[key]!.join() === defaultAllOrder(type).join())
+  )
+}
+const curChanged = computed(() => !isDefault(cur.value))
 
 function saveOrder(list: SourceId[]): void {
-  settings.s.sourceOrderByType = { ...settings.s.sourceOrderByType, [cur.value]: list }
-  settings.s.sourcesByType = { ...settings.s.sourcesByType, [cur.value]: list.filter((id) => on.value.includes(id)) }
+  const key = sourceGroup(cur.value)
+  settings.s.sourceOrderByType = { ...settings.s.sourceOrderByType, [key]: list }
+  settings.s.sourcesByType = { ...settings.s.sourcesByType, [key]: list.filter((id) => on.value.includes(id)) }
 }
 function toggle(id: SourceId, v: boolean) {
+  const key = sourceGroup(cur.value)
   const order = allOrder.value
   const nextOn = order.filter((x) => (x === id ? v : on.value.includes(x)))
   // remember the full order before `on` changes, otherwise an unset order would fall back to [on…, off…] and move the toggled row
-  if (!settings.s.sourceOrderByType[cur.value])
-    settings.s.sourceOrderByType = { ...settings.s.sourceOrderByType, [cur.value]: order }
-  settings.s.sourcesByType = { ...settings.s.sourcesByType, [cur.value]: nextOn }
+  if (!settings.s.sourceOrderByType[key])
+    settings.s.sourceOrderByType = { ...settings.s.sourceOrderByType, [key]: order }
+  settings.s.sourcesByType = { ...settings.s.sourcesByType, [key]: nextOn }
 }
 async function reset() {
-  if (!(await ui.confirm('還原所有類型的預設來源與順序？', { confirmText: '還原' }))) return
-  settings.s.sourcesByType = {}
-  settings.s.sourceOrderByType = {}
+  const label = types.value.find((t) => t.value === cur.value)?.label ?? cur.value
+  if (!(await ui.confirm(`還原「${label}」的預設來源與順序？`, { confirmText: '還原' }))) return
+  const keys = sourceGroup(cur.value) === 'book' ? ['book', 'manga', 'novel'] : [cur.value]
+  const nextSources = { ...settings.s.sourcesByType }
+  const nextOrder = { ...settings.s.sourceOrderByType }
+  for (const k of keys) {
+    delete nextSources[k]
+    delete nextOrder[k]
+  }
+  settings.s.sourcesByType = nextSources
+  settings.s.sourceOrderByType = nextOrder
   ui.toast('已還原預設', 'success')
 }
 </script>
 
 <template>
   <PageHeader title="搜尋來源" :back="window.history.state?.back ? undefined : '/settings'">
-    <template #right><button class="circle-btn disabled:opacity-30" :disabled="!anyChanged" aria-label="還原預設" @click="reset"><RotateCcw :size="20" /></button></template>
+    <template #right><button class="circle-btn disabled:opacity-30" :disabled="!curChanged" aria-label="還原預設" @click="reset"><RotateCcw :size="20" /></button></template>
   </PageHeader>
   <div v-drag-scroll class="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-1">
     <button v-for="t in types" :key="t.value" class="chip shrink-0" :class="cur === t.value && 'chip-on'" @click="cur = t.value">{{ t.label }}</button>

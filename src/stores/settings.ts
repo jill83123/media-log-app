@@ -102,6 +102,12 @@ function read(): LocalSettings {
     }
     if (!Number.isInteger(saved.rolloverHour) || saved.rolloverHour < 0 || saved.rolloverHour > 12)
       delete saved.rolloverHour
+    // manga, novel and book now share the 書籍 source setting (key 'book'): keep an older per-type choice if it is unset
+    for (const key of ['sourcesByType', 'sourceOrderByType']) {
+      const map = saved[key]
+      if (map && typeof map === 'object' && !Array.isArray(map) && !map.book && (map.manga || map.novel))
+        map.book = map.manga ?? map.novel
+    }
     return { ...defaults, ...saved } as LocalSettings
   } catch {
     return { ...defaults }
@@ -178,7 +184,24 @@ export const useSettings = defineStore('settings', () => {
     () => s.rolloverHour,
     () => !applying && (s.sharedAt.rolloverHour = Date.now()),
   )
-  const SHARED = ['ratings', 'units', 'types', 'rolloverHour'] as const
+  watch(
+    () => s.sourcesByType,
+    () => !applying && (s.sharedAt.sourcesByType = Date.now()),
+    { deep: true },
+  )
+  watch(
+    () => s.sourceOrderByType,
+    () => !applying && (s.sharedAt.sourceOrderByType = Date.now()),
+    { deep: true },
+  )
+  const SHARED = ['ratings', 'units', 'types', 'rolloverHour', 'sourcesByType', 'sourceOrderByType'] as const
+  const isSourceMap = (v: unknown) =>
+    !!v &&
+    typeof v === 'object' &&
+    !Array.isArray(v) &&
+    Object.values(v as Record<string, unknown>).every(
+      (list) => Array.isArray(list) && list.every((id) => typeof id === 'string'),
+    )
   /** the shared settings with their timestamps, for the sheet */
   const sharedValues = () =>
     SHARED.map((k) => ({ key: k, updatedAt: s.sharedAt[k] ?? 0, value: s[k] }))
@@ -187,6 +210,8 @@ export const useSettings = defineStore('settings', () => {
     if (!(SHARED as readonly string[]).includes(key)) return
     if (key === 'rolloverHour') {
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 12) return
+    } else if (key === 'sourcesByType' || key === 'sourceOrderByType') {
+      if (!isSourceMap(value)) return
     } else if (!Array.isArray(value)) return
     applying = true
     ;(s as unknown as Record<string, unknown>)[key] = value

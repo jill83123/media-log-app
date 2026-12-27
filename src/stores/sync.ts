@@ -47,7 +47,18 @@ export const useSync = defineStore('sync', () => {
       t.hook('updating', () => void touch())
       t.hook('deleting', () => void touch())
     }
-    watch(() => [settings.s.ratings, settings.s.units, settings.s.rolloverHour], touch, { deep: true })
+    watch(
+      () => [
+        settings.s.ratings,
+        settings.s.units,
+        settings.s.types,
+        settings.s.rolloverHour,
+        settings.s.sourcesByType,
+        settings.s.sourceOrderByType,
+      ],
+      touch,
+      { deep: true },
+    )
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && dirty) void syncNow(true)
     })
