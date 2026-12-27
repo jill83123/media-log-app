@@ -59,7 +59,11 @@ function saveOrder(list: SourceId[]): void {
   settings.s.sourcesByType = { ...settings.s.sourcesByType, [cur.value]: list.filter((id) => on.value.includes(id)) }
 }
 function toggle(id: SourceId, v: boolean) {
-  const nextOn = allOrder.value.filter((x) => (x === id ? v : on.value.includes(x)))
+  const order = allOrder.value
+  const nextOn = order.filter((x) => (x === id ? v : on.value.includes(x)))
+  // remember the full order before `on` changes, otherwise an unset order would fall back to [on…, off…] and move the toggled row
+  if (!settings.s.sourceOrderByType[cur.value])
+    settings.s.sourceOrderByType = { ...settings.s.sourceOrderByType, [cur.value]: order }
   settings.s.sourcesByType = { ...settings.s.sourcesByType, [cur.value]: nextOn }
 }
 async function reset() {
@@ -78,7 +82,7 @@ async function reset() {
     <button v-for="t in types" :key="t.value" class="chip shrink-0" :class="cur === t.value && 'chip-on'" @click="cur = t.value">{{ t.label }}</button>
   </div>
 
-  <TransitionGroup ref="sourceRows" tag="ul" :name="dragging ? 'reorder' : 'none'" class="card inset-divide relative mb-3 p-0">
+  <TransitionGroup ref="sourceRows" tag="ul" :name="dragging ? 'reorder' : 'none'" :css="!!dragging" class="card inset-divide relative mb-3 p-0">
     <li v-for="r in rows" :key="r.id" class="relative flex items-center gap-2 px-5 py-3 transition-shadow" :class="dragging === r.id && 'z-10 rounded-xl bg-surface shadow-lg transition-none!'">
       <div class="min-w-0 flex-1" :class="!r.on && 'opacity-50'">
         <p>{{ r.label }}<span v-if="!defaults.includes(r.id)" class="ml-1.5 text-xs text-muted">（預設關閉）</span></p>

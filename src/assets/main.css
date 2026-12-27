@@ -200,6 +200,12 @@ button:disabled {
 .reorder-move {
   transition: transform 0.2s ease;
 }
+/* lists that are not being dragged swap rows at once: a row's own transition (e.g. transition-shadow) must not hold leaves open */
+.none-move,
+.none-enter-active,
+.none-leave-active {
+  transition: none !important;
+}
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.15s ease;
