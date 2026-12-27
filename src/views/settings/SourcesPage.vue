@@ -98,6 +98,7 @@ async function reset() {
   <div v-drag-scroll class="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-1">
     <button v-for="t in types" :key="t.value" class="chip shrink-0" :class="cur === t.value && 'chip-on'" @click="cur = t.value">{{ t.label }}</button>
   </div>
+  <p v-if="!on.length" class="-mt-1 mb-3 px-1 text-xs text-danger">這個類型沒有開啟任何來源，搜尋不會有結果。</p>
 
   <TransitionGroup ref="sourceRows" tag="ul" :name="dragging ? 'reorder' : 'none'" :css="!!dragging" class="card inset-divide relative mb-3 p-0">
     <li v-for="r in rows" :key="r.id" class="relative flex items-center gap-2 px-5 py-3 transition-shadow" :class="dragging === r.id && 'z-10 rounded-xl bg-surface shadow-lg transition-none!'">
@@ -109,5 +110,4 @@ async function reset() {
       <ToggleSwitch class="ml-2" :model-value="r.on" :label="r.label" @update:model-value="toggle(r.id, $event)" />
     </li>
   </TransitionGroup>
-  <p v-if="!on.length" class="mb-5 px-1 text-xs text-danger">這個類型沒有開啟任何來源，搜尋不會有結果。</p>
 </template>

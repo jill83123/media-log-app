@@ -122,7 +122,8 @@ const DEFAULTS_BY_TYPE: Partial<Record<string, SourceId[]>> = {
   book: ['bookwalker', 'kingstone', 'bangumi'],
 }
 export const suitableSourcesFor = (type: string): SourceId[] => [...(SUITABLE_BY_TYPE[sourceGroup(type)] ?? SOURCE_LIST.map((s) => s.id))]
-export const defaultSourcesFor = (type: string): SourceId[] => [...(DEFAULTS_BY_TYPE[sourceGroup(type)] ?? ['gamer', 'books', 'bookwalker', 'bangumi'])]
+/** a custom type has no known fit, so it starts with every source off; the user picks what to ask */
+export const defaultSourcesFor = (type: string): SourceId[] => [...(DEFAULTS_BY_TYPE[sourceGroup(type)] ?? [])]
 /** the sources to ask for this kind of work, in order: the user's own list for the type, else the default one */
 export const sourcesFor = (type: string, mine: Record<string, SourceId[]> = {}): SourceId[] => {
   const ok = suitableSourcesFor(type)

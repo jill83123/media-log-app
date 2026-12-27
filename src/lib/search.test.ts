@@ -40,4 +40,10 @@ describe('sources by type', () => {
   it('keeps the user order and drops sources that do not suit the type', () => {
     expect(sourcesFor('manga', { manga: ['kingstone', 'gamer', 'bangumi'] })).toEqual(['kingstone', 'bangumi'])
   })
+  it('starts a custom type with every source off, while still offering all of them', () => {
+    expect(defaultSourcesFor('c_test1234')).toEqual([])
+    expect(sourcesFor('c_test1234')).toEqual([])
+    expect(suitableSourcesFor('c_test1234')).toHaveLength(8)
+    expect(sourcesFor('c_test1234', { c_test1234: ['bangumi'] })).toEqual(['bangumi'])
+  })
 })
