@@ -31,6 +31,16 @@ watch(
 const mine = () => settings.s.sourcesByType as Record<string, SourceId[]>
 /** this type's sources that are on, in its order */
 const on = computed(() => sourcesFor(cur.value, mine()))
+/** rows are reused between tabs, so skip the toggle animation for the one frame the new state lands on */
+const switching = ref(false)
+let switchFrame = 0
+watch(cur, () => {
+  switching.value = true
+  cancelAnimationFrame(switchFrame)
+  requestAnimationFrame(() => {
+    switchFrame = requestAnimationFrame(() => (switching.value = false))
+  })
+})
 const info = (id: SourceId) => SOURCE_LIST.find((s) => s.id === id)!
 
 function defaultAllOrder(type: string): SourceId[] {
@@ -101,7 +111,7 @@ async function reset() {
         <p class="mt-0.5 text-xs text-muted">{{ r.hint }}</p>
       </div>
       <span class="icon-btn cursor-grab touch-none border-0 bg-transparent text-muted select-none active:cursor-grabbing" aria-label="拖動調整順序" role="button" @pointerdown.prevent="startDrag($event, r.id)"><GripVertical :size="18" /></span>
-      <ToggleSwitch class="ml-2" :model-value="r.on" :label="r.label" @update:model-value="toggle(r.id, $event)" />
+      <ToggleSwitch class="ml-2" :model-value="r.on" :label="r.label" :instant="switching" @update:model-value="toggle(r.id, $event)" />
     </li>
   </TransitionGroup>
 </template>
