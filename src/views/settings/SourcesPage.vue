@@ -31,7 +31,6 @@ watch(
 const mine = () => settings.s.sourcesByType as Record<string, SourceId[]>
 /** this type's sources that are on, in its order */
 const on = computed(() => sourcesFor(cur.value, mine()))
-const defaults = computed(() => defaultSourcesFor(cur.value))
 const info = (id: SourceId) => SOURCE_LIST.find((s) => s.id === id)!
 
 function defaultAllOrder(type: string): SourceId[] {
@@ -103,7 +102,7 @@ async function reset() {
   <TransitionGroup ref="sourceRows" tag="ul" :name="dragging ? 'reorder' : 'none'" :css="!!dragging" class="card inset-divide relative mb-3 p-0">
     <li v-for="r in rows" :key="r.id" class="relative flex items-center gap-2 px-5 py-3 transition-shadow" :class="dragging === r.id && 'z-10 rounded-xl bg-surface shadow-lg transition-none!'">
       <div class="min-w-0 flex-1" :class="!r.on && 'opacity-50'">
-        <p>{{ r.label }}<span v-if="!defaults.includes(r.id)" class="ml-1.5 text-xs text-muted">（預設關閉）</span></p>
+        <p>{{ r.label }}</p>
         <p class="mt-0.5 text-xs text-muted">{{ r.hint }}</p>
       </div>
       <span class="icon-btn cursor-grab touch-none border-0 bg-transparent text-muted select-none active:cursor-grabbing" aria-label="拖動調整順序" role="button" @pointerdown.prevent="startDrag($event, r.id)"><GripVertical :size="18" /></span>
