@@ -101,6 +101,20 @@ export interface ProgressLog extends Base {
   from?: number
 }
 
+/** One edit to a round's current progress, with the exact moment it was made. Kept for one year. */
+export interface ProgressChange extends Base {
+  workId: string
+  recordId: string
+  /** the round number at the time of the edit */
+  round: number
+  /** epoch ms of the edit (stays put when the row is later marked deleted) */
+  at: number
+  before: number
+  after: number
+  /** the round's unit at the time of the edit */
+  unit: string
+}
+
 /** A note on a work. It always has a date; which round it belongs to is worked out from the dates. */
 export interface WorkNote extends Base {
   workId: string
@@ -145,6 +159,7 @@ export interface TableMap {
   records: Rec
   notes: WorkNote
   progressLogs: ProgressLog
+  progressChanges: ProgressChange
   tags: Tag
   categories: Category
 }

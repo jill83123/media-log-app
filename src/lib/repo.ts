@@ -1,8 +1,9 @@
 import { db, table } from '@/db'
-import type { Progress, ProgressLog, Rec, Status, TableName, TableMap, Work } from '@/db/types'
+import type { Progress, ProgressChange, ProgressLog, Rec, Status, TableName, TableMap, Work } from '@/db/types'
 import { uid } from './id'
 import { today } from './date'
 import { pruneLocalImages } from './imageGc'
+import { isExpiredProgressChange } from './progressChanges'
 
 const now = () => Date.now()
 
@@ -89,12 +90,60 @@ export async function logProgress(rec: Pick<Rec, 'id' | 'workId'>, value: number
   await db.progressLogs.put(row)
 }
 
+/** remember one edit to the current progress, with the exact time and the values before and after */
+export async function logProgressChange(
+  rec: Pick<Rec, 'id' | 'workId' | 'round' | 'progress'>,
+  before: number,
+  after: number,
+  at = now(),
+): Promise<void> {
+  if (before === after) return
+  const row: ProgressChange = {
+    id: `pchg-${uid()}`,
+    updatedAt: at,
+    workId: rec.workId,
+    recordId: rec.id,
+    round: rec.round,
+    at,
+    before: Math.max(0, before),
+    after: Math.max(0, after),
+    unit: rec.progress.unit,
+  }
+  await db.progressChanges.put(row)
+}
+
+/** remove the progress edits older than the one-year retention window (tombstones travel with sync) */
+export async function purgeOldProgressChanges(now = Date.now()): Promise<number> {
+  const stale = (await db.progressChanges.where('at').below(now).toArray()).filter((c) => !c.deleted && isExpiredProgressChange(c.at, now))
+  if (!stale.length) return 0
+  const at = Date.now()
+  await db.progressChanges.bulkPut(stale.map((c) => ({ ...c, deleted: true, updatedAt: at })))
+  return stale.length
+}
+
+/** removes one or more stored progress edits (a merged minute row deletes all of its underlying edits) */
+export async function removeProgressChanges(ids: string[]): Promise<void> {
+  const rows = (await db.progressChanges.bulkGet(ids)).filter((c): c is ProgressChange => !!c && !c.deleted)
+  if (!rows.length) return
+  const at = now()
+  await db.progressChanges.bulkPut(rows.map((c) => ({ ...c, deleted: true, updatedAt: at })))
+}
+
+/** removes every live progress edit of one work */
+export async function removeWorkProgressChanges(workId: string): Promise<void> {
+  const rows = await db.progressChanges.where('workId').equals(workId).filter((c) => !c.deleted).toArray()
+  if (!rows.length) return
+  const at = now()
+  await db.progressChanges.bulkPut(rows.map((c) => ({ ...c, deleted: true, updatedAt: at })))
+}
+
 /** an automatic entry: the day's range starts where the round stood before the day's first change */
 export async function logChange(
-  rec: Pick<Rec, 'id' | 'workId'>,
+  rec: Pick<Rec, 'id' | 'workId' | 'round' | 'progress'>,
   before: number,
   value: number,
 ): Promise<void> {
+  await logProgressChange(rec, before, value)
   const day = today()
   const todayLog = await db.progressLogs.get(progressLogId(rec.id, day))
   const from = todayLog && !todayLog.deleted ? todayLog.from : undefined
@@ -113,10 +162,11 @@ export async function setStatus(rec: Rec, status: Status): Promise<Rec> {
   return next
 }
 
-/** removes one round together with its daily entries */
+/** removes one round together with its daily entries and progress edits */
 export async function removeRecord(id: string) {
-  await db.transaction('rw', db.records, db.progressLogs, async () => {
+  await db.transaction('rw', db.records, db.progressLogs, db.progressChanges, async () => {
     for (const l of await db.progressLogs.where('recordId').equals(id).toArray()) await remove('progressLogs', l.id)
+    for (const c of await db.progressChanges.where('recordId').equals(id).toArray()) await remove('progressChanges', c.id)
     await remove('records', id)
   })
 }
@@ -196,12 +246,13 @@ export async function migrateCategoriesToTags(): Promise<void> {
   })
 }
 
-/** removes a work with all its rounds and notes */
+/** removes a work with all its rounds, notes and progress edits */
 export async function removeWork(id: string) {
   const recs = await db.records.where('workId').equals(id).toArray()
-  await db.transaction('rw', db.works, db.records, db.notes, db.progressLogs, async () => {
+  await db.transaction('rw', db.works, db.records, db.notes, db.progressLogs, db.progressChanges, async () => {
     for (const n of await db.notes.where('workId').equals(id).toArray()) await remove('notes', n.id)
     for (const l of await db.progressLogs.where('workId').equals(id).toArray()) await remove('progressLogs', l.id)
+    for (const c of await db.progressChanges.where('workId').equals(id).toArray()) await remove('progressChanges', c.id)
     for (const r of recs) await remove('records', r.id)
     await remove('works', id)
   })

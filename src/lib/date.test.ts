@@ -7,6 +7,7 @@ import {
   dayStart,
   daysSpan,
   earliest,
+  formatDateTime,
   formatDayLabel,
   formatFuzzy,
   formatHour,
@@ -90,5 +91,6 @@ describe('rollover hour', () => {
     expect(formatHour(4)).toBe('04:00')
     expect(formatHour(0)).toBe('00:00')
     expect(formatDayLabel('2026-12-27')).toBe('12/27（週日）')
+    expect(formatDateTime(new Date(2026, 11, 27, 9, 5).getTime())).toBe('2026/12/27 09:05')
   })
 })

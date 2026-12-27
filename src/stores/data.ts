@@ -2,9 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { liveQuery } from 'dexie'
 import { table } from '@/db'
-import type { Base, Category, ProgressLog, Rec, Series, Tag, TableMap, TableName, Work, WorkNote } from '@/db/types'
+import type { Base, Category, ProgressChange, ProgressLog, Rec, Series, Tag, TableMap, TableName, Work, WorkNote } from '@/db/types'
 import { earliest } from '@/lib/date'
-import { migrateCategoriesToTags } from '@/lib/repo'
+import { isExpiredProgressChange } from '@/lib/progressChanges'
+import { migrateCategoriesToTags, purgeOldProgressChanges } from '@/lib/repo'
 
 /** All live (not deleted) rows, kept in memory and refreshed whenever IndexedDB changes. */
 export const useData = defineStore('data', () => {
@@ -14,6 +15,7 @@ export const useData = defineStore('data', () => {
   const records = shallowRef<Rec[]>([])
   const notes = shallowRef<WorkNote[]>([])
   const progressLogs = shallowRef<ProgressLog[]>([])
+  const progressChanges = shallowRef<ProgressChange[]>([])
   const tags = shallowRef<Tag[]>([])
   const categories = shallowRef<Category[]>([])
 
@@ -42,10 +44,20 @@ export const useData = defineStore('data', () => {
     live('records', records, pending)
     live('notes', notes, pending)
     live('progressLogs', progressLogs, pending)
+    live('progressChanges', progressChanges, pending)
     live('tags', tags, pending)
     live('categories', categories, pending)
     // categories were merged into tags: turn any (old or newly synced) into tags
     watch(categories, (c) => c.length && void migrateCategoriesToTags(), { immediate: true })
+    // progress edits older than one year are dropped, including ones arriving from another device
+    watch(
+      progressChanges,
+      (rows) => {
+        const now = Date.now()
+        if (rows.some((c) => isExpiredProgressChange(c.at, now))) void purgeOldProgressChanges(now)
+      },
+      { immediate: true },
+    )
   }
 
   const workById = computed(() => new Map(works.value.map((w) => [w.id, w])))
@@ -88,5 +100,5 @@ export const useData = defineStore('data', () => {
       }),
   )
 
-  return { ready, start, works, series, records, notes, progressLogs, tags, categories, workById, tagIdsOf, tagUse, tagsByUse, latestRecord, library }
+  return { ready, start, works, series, records, notes, progressLogs, progressChanges, tags, categories, workById, tagIdsOf, tagUse, tagsByUse, latestRecord, library }
 })

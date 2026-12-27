@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
-import { createRecord, createWork, logProgress, progressLogId, remove, removeRecord, setProgress, startNewRound } from './repo'
+import { createRecord, createWork, logProgress, progressLogId, purgeOldProgressChanges, remove, removeProgressChanges, removeRecord, removeWorkProgressChanges, setProgress, startNewRound } from './repo'
 import { addDays, today } from './date'
 
 beforeEach(async () => {
@@ -76,5 +76,53 @@ describe('records', () => {
     const log = await db.progressLogs.get(progressLogId(r.id, day))
     expect(log?.value).toBe(17)
     expect(log?.from).toBe(12)
+  })
+})
+
+describe('progress changes', () => {
+  it('records every edit with its exact time and values, and removes them with the round', async () => {
+    const w = await createWork({ title: 'H', type: 'anime' })
+    let r = await createRecord(w.id, { progress: { current: 0, total: 12, unit: '集', infinite: false } })
+    const before = Date.now()
+    r = await setProgress(r, 3)
+    r = await setProgress(r, 5)
+    const changes = (await db.progressChanges.where('recordId').equals(r.id).toArray()).sort((a, b) => a.before - b.before)
+    expect(changes).toHaveLength(2)
+    expect(changes[0]).toMatchObject({ workId: w.id, recordId: r.id, round: 1, before: 0, after: 3, unit: '集' })
+    expect(changes[1]).toMatchObject({ workId: w.id, recordId: r.id, round: 1, before: 3, after: 5, unit: '集' })
+    expect(changes.every((c) => c.at >= before && c.at <= Date.now())).toBe(true)
+    await removeRecord(r.id)
+    expect((await db.progressChanges.where('recordId').equals(r.id).toArray()).every((c) => c.deleted)).toBe(true)
+  })
+
+  it('keeps edits for one year and removes the older ones', async () => {
+    const w = await createWork({ title: 'I', type: 'anime' })
+    const r = await createRecord(w.id)
+    const now = new Date(2026, 11, 27, 12).getTime()
+    const row = (id: string, at: number) => ({ id, updatedAt: at, workId: w.id, recordId: r.id, round: 1, at, before: 0, after: 1, unit: '集' })
+    const oldAt = new Date(2025, 11, 27, 11, 59).getTime()
+    const keptAt = new Date(2025, 11, 27, 12).getTime()
+    await db.progressChanges.bulkPut([row('old', oldAt), row('kept', keptAt)])
+    expect(await purgeOldProgressChanges(now)).toBe(1)
+    expect((await db.progressChanges.get('old'))?.deleted).toBe(true)
+    expect((await db.progressChanges.get('kept'))?.deleted).toBeFalsy()
+  })
+
+  it('can delete one progress edit or all edits of one work', async () => {
+    const w = await createWork({ title: 'J', type: 'anime' })
+    const other = await createWork({ title: 'K', type: 'anime' })
+    const r = await createRecord(w.id)
+    const at = Date.now()
+    const row = (id: string, workId: string) => ({ id, updatedAt: at, workId, recordId: r.id, round: 1, at, before: 0, after: 1, unit: '集' })
+    await db.progressChanges.bulkPut([row('a', w.id), row('b', w.id), row('c', other.id)])
+    await removeProgressChanges(['a'])
+    expect((await db.progressChanges.get('a'))?.deleted).toBe(true)
+    expect((await db.progressChanges.get('b'))?.deleted).toBeFalsy()
+    await removeProgressChanges(['b', 'a'])
+    expect((await db.progressChanges.get('b'))?.deleted).toBe(true)
+    await db.progressChanges.update('b', { deleted: false, updatedAt: at })
+    await removeWorkProgressChanges(w.id)
+    expect((await db.progressChanges.get('b'))?.deleted).toBe(true)
+    expect((await db.progressChanges.get('c'))?.deleted).toBeFalsy()
   })
 })

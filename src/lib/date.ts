@@ -19,6 +19,12 @@ export function precision(d: FuzzyDate): Precision {
 /** 00:00–23:00 */
 export const formatHour = (h: number) => `${pad(h)}:00`
 
+/** "2026/12/27 09:05" for an exact moment (local time) */
+export function formatDateTime(t: number): string {
+  const d = new Date(t)
+  return `${fromDate(d).replaceAll('-', '/')} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 /** "12/27（週六）" for a full date */
 export function formatDayLabel(d: string): string {
   const x = toDate(d)

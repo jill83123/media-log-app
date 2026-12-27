@@ -17,13 +17,13 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 
 ## 資料層 `src/db/`
 
-- `types.ts`：所有實體型別。`Base{id,updatedAt,deleted?}`（刪除=墓碑，不真刪）；`Work`、`Series`(+`SeriesReview`)、`Rec`（一個週目/round，含 status、progress、rating 0.5–5|null、start/end 模糊日期）、`WorkNote`（kind:'note'=筆記，無=心得）、`ProgressLog`（每個週目每天一筆「該日進度到哪」，id 由週目+日期組成）、`Tag`、`Category`；`TableMap`/`TableName` = 會同步的表。
-- `index.ts`：Dexie `AppDB`，表 works/series/records/notes/progressLogs/tags/categories/meta/images；版本遷移目前到 v7（改 schema 要加新 version）。`images` 只存本機封面 blob；`meta` 表目前沒有程式使用。
+- `types.ts`：所有實體型別。`Base{id,updatedAt,deleted?}`（刪除=墓碑，不真刪）；`Work`、`Series`(+`SeriesReview`)、`Rec`（一個週目/round，含 status、progress、rating 0.5–5|null、start/end 模糊日期）、`WorkNote`（kind:'note'=筆記，無=心得）、`ProgressLog`（每個週目每天一筆「該日進度到哪」，id 由週目+日期組成）、`ProgressChange`（每次目前進度修改的精確時間與前後值，保留 1 年）、`Tag`、`Category`；`TableMap`/`TableName` = 會同步的表。
+- `index.ts`：Dexie `AppDB`，表 works/series/records/notes/progressLogs/progressChanges/tags/categories/meta/images；版本遷移目前到 v8（改 schema 要加新 version）。`images` 只存本機封面 blob；`meta` 表目前沒有程式使用。
 - 模糊日期＝字串 `''|YYYY|YYYY-MM|YYYY-MM-DD`（`lib/date.ts`）。
 
 ## Stores `src/stores/`（Pinia）
 
-- `data.ts` `useData`：所有未刪除列的記憶體快取（works/series/records/notes/progressLogs/tags/categories）＋衍生 `workById`、`tagIdsOf`（作品標籤＋所屬系列標籤）、`tagUse`、`tagsByUse`、`latestRecord`、`library`（作品頁清單）。IndexedDB 變動會自動刷新。
+- `data.ts` `useData`：所有未刪除列的記憶體快取（works/series/records/notes/progressLogs/progressChanges/tags/categories）＋衍生 `workById`、`tagIdsOf`（作品標籤＋所屬系列標籤）、`tagUse`、`tagsByUse`、`latestRecord`、`library`（作品頁清單）；也會清掉超過 1 年的 `progressChanges`。IndexedDB 變動會自動刷新。
 - `settings.ts` `useSettings`：本機設定 `s`（theme、themeColor、ratings、types、units、workerUrl、sourcesByType、libraryView、rolloverHour、提醒…，存 localStorage）；`sharedValues/applyShared` 供同步共用設定（ratings、units、types、rolloverHour、sourcesByType、sourceOrderByType）。
 - `day.ts` `useDay`：在換日時刻切換 app 的「今天」，跨日或新的一天首次開啟時以吐司提示已換日。
 - `sync.ts` `useSync`：Google 同步狀態與動作（connect/syncNow/備份/還原），開啟、變更後、離開時自動同步；開啟後第一次同步時 `startupLock` 期間可瀏覽但擋編輯（最多 6 秒，離線不擋；新增編輯入口要先 `guardEdit()`，編輯頁由路由守衛擋），同步中又有編輯會補同步一次；`startupLock`／手動同步（`manualBusy`）時 UiLayer 顯示「同步中」吐司。
@@ -34,10 +34,11 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 
 寫入資料一律走 **`repo.ts`**，不要在畫面直接 `db.xxx.put`。
 
-- `repo.ts`：`createWork/createRecord/startNewRound/setProgress/logProgress/logChange/setStatus/removeRecord/removeWork`、`createTag/Series/Category`、`removeTag/Series/Category`、`put/remove`（通用）、`migrateCategoriesToTags`。
+- `repo.ts`：`createWork/createRecord/startNewRound/setProgress/logProgress/logChange/logProgressChange/setStatus/removeRecord/removeWork`、`purgeOldProgressChanges/removeProgressChanges/removeWorkProgressChanges`、`createTag/Series/Category`、`removeTag/Series/Category`、`put/remove`（通用）、`migrateCategoriesToTags`。
 - `meta.ts`：作品類型（`DEFAULT_TYPES`、`allTypes/workTypes`、`typeLabel/typeUnit`）、狀態（`STATUSES`、`statusLabel`）、進度文字（`progressText/progressRatio`、每日進度 `progressLogParts`、偏快的日子 `spikeLogIds`；`fromToStart/startToFrom` 換算起點）。
+- `progressChanges.ts`：進度修改紀錄的保留期限（1 年，`progressChangeCutoff/isExpiredProgressChange`）、同分鐘合併（`groupProgressChanges`）與顯示文字（`progressValueText/progressChangeDiff`）。
 - `ratings.ts`：評分等級（檔位 0.5–5 ↔ 顯示分數；`scoreOf/starsOf/formatScore/formatRating`）。
-- `date.ts`：模糊日期運算與格式（`precision/within/earliest/latest/daysSpan/formatFuzzy/monthGrid…`）；換日時間與 app 的「今天」（`setRolloverHour/dayOf/today/dayStart/dayEnd/formatDayLabel/formatHour`）。
+- `date.ts`：模糊日期運算與格式（`precision/within/earliest/latest/daysSpan/formatFuzzy/formatDateTime/monthGrid…`）；換日時間與 app 的「今天」（`setRolloverHour/dayOf/today/dayStart/dayEnd/formatDayLabel/formatHour`）。
 - `filter.ts`：作品庫篩選（`LibraryFilter`、`matches`、`descendants`、`yearsOf`、`creatorNames` 把作者／製作拆成單一名字）。
 - `seriesList.ts`：系列列表資料（`seriesRows`）。
 - `stats.ts`：統計（`rangeOf`、`itemsOf`、`summarize`、`eventsOf`、`dayCounts`、`heatWeeks`）。
@@ -53,7 +54,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 | 路由                                                                        | 檔案           | 備註                                                                                                                                                 |
 | --------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                                                         | `LibraryView`  | 作品頁：搜尋、篩選、排序、時間軸/格狀、**作品／系列分頁**（系列用 `SeriesList`）、同步雲圖示；`?tag=`／`?creator=` 是標籤／作者的作品清單            |
-| `/work/:id`                                                                 | `WorkView`     | 作品詳情：週目、評分、進度、心得/筆記                                                                                                                |
+| `/work/:id`                                                                 | `WorkView`     | 作品詳情：週目、評分、進度、時間軸、修改紀錄（`ProgressHistorySheet`）、心得/筆記                                                                     |
 | `/work/new`、`/work/:id/edit`                                               | `WorkEditView` | 新增/編輯作品（`CoverSearchSheet` 搜尋封面）                                                                                                         |
 | `/series/:id`                                                               | `SeriesView`   | 系列頁：版型同作品頁（左側主圖，預設第一個作品的封面，可在編輯裡改選別的作品封面或自行上傳）、作品排序、系列標籤（套用到底下作品）、系列評分與總心得 |
 | `/stats`                                                                    | `StatsView`    | 分頁「總覽」`stats/OverviewTab`（內含 `HeatmapTab`）、「心得」`stats/ReviewsTab`                                                                     |
@@ -67,7 +68,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 
 - 版面：`BottomSheet`（所有底部面板的底）、`PopupDialog`、`UiLayer`（toast+對話框容器，App 掛一次）、`PageHeader`、`PillTabs`。
 - 表單：`SelectField`、`PickSheet`、`NamePickSheet`（選/新建 標籤、分類、系列）、`CheckField`、`ToggleSwitch`、`FuzzyDateField`+`FuzzyDateSheet`、`TimePickerSheet`。
-- 作品相關：`WorkCover`、`StatusPill`、`RatingBadge/RatingStars/RatingList/RatingSheet`、`ProgressSheet`、`RecordSheet`（編輯週目）、`NoteSheet`（心得/筆記）、`SeriesList`。
+- 作品相關：`WorkCover`、`StatusPill`、`RatingBadge/RatingStars/RatingList/RatingSheet`、`ProgressSheet`、`RecordSheet`（編輯週目）、`NoteSheet`（心得/筆記）、`ProgressHistorySheet`（進度修改紀錄，可單筆/全部刪除）、`SeriesList`。
 - `CoverSearchSheet`：線上查標題/封面/作者／製作；先在彈出視窗搜尋，選了結果再開另一個彈出視窗逐項選要帶入的資料（編輯時預設全關）。
 
 ## Worker `worker/`（獨立部署，wrangler；CI 不含）

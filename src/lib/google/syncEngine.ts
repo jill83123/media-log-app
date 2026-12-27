@@ -44,7 +44,7 @@ interface DataFile {
   settings: SharedValue[]
 }
 
-const TABLE_NAMES: TableName[] = ['works', 'records', 'notes', 'progressLogs', 'series', 'tags', 'categories']
+const TABLE_NAMES: TableName[] = ['works', 'records', 'notes', 'progressLogs', 'progressChanges', 'series', 'tags', 'categories']
 
 /** the data file's id and contents; both empty when it has not been made yet */
 async function loadFile(o: SyncOptions): Promise<{ id: string; data: DataFile | null }> {

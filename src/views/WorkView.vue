@@ -2,17 +2,18 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { Progress, ProgressLog, Rec, WorkNote } from '@/db/types'
-import { earliest, formatFuzzy, formatSpan, latest, today } from '@/lib/date'
+import { earliest, formatDateTime, formatFuzzy, formatSpan, latest, today } from '@/lib/date'
 import { uid } from '@/lib/id'
 import { creatorNames } from '@/lib/filter'
 import { fromToStart,progressLogParts, progressRatio, progressText, spikeLogIds, startToFrom, typeLabel } from '@/lib/meta'
 import { formatRating } from '@/lib/ratings'
 import { useCover } from '@/lib/covers'
-import { logProgress, progressLogId, put, remove, removeRecord, setProgress, startNewRound } from '@/lib/repo'
+import { logProgress, logProgressChange, progressLogId, put, remove, removeProgressChanges, removeRecord, removeWorkProgressChanges, setProgress, startNewRound } from '@/lib/repo'
+import { groupProgressChanges, type ProgressChangeGroup } from '@/lib/progressChanges'
 import { useData } from '@/stores/data'
 import { useUi } from '@/stores/ui'
 import { useSync } from '@/stores/sync'
-import { Layers, Minus, Pencil, Plus, ChevronDown } from '@/lib/uiIcons'
+import { ChevronDown, History, Layers, Minus, Pencil, Plus } from '@/lib/uiIcons'
 import CheckField from '@/components/CheckField.vue'
 import FuzzyDateField from '@/components/FuzzyDateField.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -20,6 +21,7 @@ import PillTabs from '@/components/PillTabs.vue'
 import RatingBadge from '@/components/RatingBadge.vue'
 import RatingStars from '@/components/RatingStars.vue'
 import NoteSheet from '@/components/NoteSheet.vue'
+import ProgressHistorySheet from '@/components/ProgressHistorySheet.vue'
 import RatingSheet from '@/components/RatingSheet.vue'
 import RecordSheet from '@/components/RecordSheet.vue'
 import StatusPill from '@/components/StatusPill.vue'
@@ -301,7 +303,9 @@ async function saveDay() {
     const p = r.progress
     const reachedEnd = !p.infinite && p.total > 0 && v >= p.total
     const status = reachedEnd ? 'done' : r.status === 'done' && !p.infinite && p.total > 0 ? 'doing' : r.status === 'todo' && v > 0 ? 'doing' : r.status
-    await put('records', { ...r, progress: { ...p, current: v }, status, end: status === 'done' ? r.end || dayDate.value : status === 'doing' && r.status === 'done' ? '' : r.end, start: status !== 'todo' ? r.start || dayDate.value : r.start, updatedAt: Date.now() })
+    const next: Rec = { ...r, progress: { ...p, current: v }, status, end: status === 'done' ? r.end || dayDate.value : status === 'doing' && r.status === 'done' ? '' : r.end, start: status !== 'todo' ? r.start || dayDate.value : r.start, updatedAt: Date.now() }
+    await put('records', next)
+    await logProgressChange(next, r.progress.current, v)
   }
   dayOpen.value = false
 }
@@ -324,10 +328,27 @@ async function removeDay() {
     if (moves) {
       const p = r!.progress
       const wasDone = r!.status === 'done' && !p.infinite && p.total > 0 && back! < p.total
-      await put('records', { ...r!, progress: { ...p, current: back! }, ...(wasDone ? { status: 'doing' as const, end: '' } : {}), updatedAt: Date.now() })
+      const next: Rec = { ...r!, progress: { ...p, current: back! }, ...(wasDone ? { status: 'doing' as const, end: '' } : {}), updatedAt: Date.now() }
+      await put('records', next)
+      await logProgressChange(next, r!.progress.current, back!)
       if (wasDone) ui.toast('進度未滿，已改回「在看」', 'info')
     }
     dayOpen.value = false
+  }
+}
+
+// ---- progress edits: exact time and before/after, kept for one year; edits within the same minute are merged ----
+const historyOpen = ref(false)
+const workChanges = computed(() => groupProgressChanges(data.progressChanges.filter((c) => c.workId === work.value?.id)))
+async function removeChange(group: ProgressChangeGroup) {
+  if (!guardEdit()) return
+  if (await ui.confirm('刪除這筆修改紀錄？', { message: `${formatDateTime(group.at)} 的進度修改紀錄會刪除。`, danger: true, confirmText: '刪除' })) await removeProgressChanges(group.ids)
+}
+async function clearChanges() {
+  if (!guardEdit() || !work.value || !workChanges.value.length) return
+  if (await ui.confirm('清除這部作品的全部修改紀錄？', { message: `共 ${workChanges.value.length} 筆，清除後無法復原。`, danger: true, confirmText: '清除' })) {
+    await removeWorkProgressChanges(work.value.id)
+    ui.toast('已清除修改紀錄', 'success')
   }
 }
 </script>
@@ -407,9 +428,12 @@ async function removeDay() {
       </ul>
 
       <!-- everything in one list, newest first: tap a line to edit it -->
-      <div class="mt-5 mb-2 flex items-center justify-between px-1 text-xs text-muted">
-        <span class="font-semibold">時間軸</span>
-        <button class="flex items-center gap-1" @click="addDay(latest_!)"><Plus :size="13" />補記</button>
+      <div class="mt-5 mb-2 flex items-center justify-between gap-2 px-1 text-xs text-muted">
+        <div class="flex min-w-0 items-center gap-1.5">
+          <span class="shrink-0 font-semibold">時間軸</span>
+          <button class="-my-2 flex shrink-0 items-center justify-start p-0 transition active:scale-90" aria-label="查看修改紀錄" title="查看修改紀錄" @click="historyOpen = true"><History :size="13" /></button>
+        </div>
+        <button class="flex shrink-0 items-center gap-1" @click="addDay(latest_!)"><Plus :size="13" />補記</button>
       </div>
       <div v-for="g in feedGroups" :key="g.key" class="last:mb-0" :class="isClosed(g.key) ? 'mb-0' : 'mb-3'">
         <button v-if="g.label" class="flex w-full items-center gap-1 px-1 py-1.5 text-xs font-medium text-muted" :aria-expanded="!isClosed(g.key)" @click="toggleGroup(g.key)">
@@ -512,6 +536,7 @@ async function removeDay() {
       </form>
     </PopupDialog>
 
+    <ProgressHistorySheet v-model:open="historyOpen" :changes="workChanges" :multi-round="rounds.length > 1" @remove="removeChange" @clear="clearChanges" />
     <NoteSheet v-model:open="noteOpen" :note="noteDraft" :unit="noteUnit(noteDraft)" :is-new="noteNew" @save="saveNote" @remove="removeNote" />
     <RatingSheet v-model:open="ratingOpen" v-model="ratingDraft" />
     <RecordSheet v-if="rec" v-model:open="recordOpen" :record="rec" :removable="rounds.length > 1" @remove="removeRound" />

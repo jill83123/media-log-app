@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Category, ImageRow, MetaRow, ProgressLog, Rec, Series, Tag, TableMap, TableName, Work, WorkNote } from './types'
+import type { Category, ImageRow, MetaRow, ProgressChange, ProgressLog, Rec, Series, Tag, TableMap, TableName, Work, WorkNote } from './types'
 
 export class AppDB extends Dexie {
   works!: EntityTable<Work, 'id'>
@@ -7,6 +7,7 @@ export class AppDB extends Dexie {
   records!: EntityTable<Rec, 'id'>
   notes!: EntityTable<WorkNote, 'id'>
   progressLogs!: EntityTable<ProgressLog, 'id'>
+  progressChanges!: EntityTable<ProgressChange, 'id'>
   tags!: EntityTable<Tag, 'id'>
   categories!: EntityTable<Category, 'id'>
   meta!: EntityTable<MetaRow, 'key'>
@@ -68,6 +69,8 @@ export class AppDB extends Dexie {
     })
     // a day-by-day record of where each round got to (the old progress history is not brought back)
     this.version(7).stores({ progressLogs: 'id, workId, recordId, date, updatedAt' })
+    // every edit to a round's current progress, with its exact time (kept for one year)
+    this.version(8).stores({ progressChanges: 'id, workId, recordId, at, updatedAt' })
   }
 }
 

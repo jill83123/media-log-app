@@ -109,7 +109,7 @@ function sittings(rec: { id: string; workId: string }, unit: string, start: stri
 /** every table is emptied the way the app does it (rows marked deleted), so a synced device forgets them too */
 export async function clearAll(): Promise<void> {
   const at = Date.now()
-  for (const t of [db.works, db.records, db.notes, db.progressLogs, db.series, db.tags, db.categories]) {
+  for (const t of [db.works, db.records, db.notes, db.progressLogs, db.progressChanges, db.series, db.tags, db.categories]) {
     await (t as unknown as { toCollection(): { modify(f: object): Promise<unknown> } }).toCollection().modify({ deleted: true, updatedAt: at })
   }
   await pruneLocalImages()
