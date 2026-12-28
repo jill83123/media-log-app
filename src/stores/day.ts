@@ -19,12 +19,7 @@ export const useDay = defineStore('day', () => {
   let started = false
 
   function announce(d: string) {
-    ui.toast(
-      `已換日（${formatHour(settings.s.rolloverHour)}）：現在是 ${formatDayLabel(d)}`,
-      'info',
-      undefined,
-      6000,
-    )
+    ui.toast(`已換日，現在是 ${formatDayLabel(d)}`, 'info', undefined, 6000)
   }
   function remember(d: string) {
     try {
