@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerDetail, parseBookWalker, parseKingstone, detail, upgradeKingstoneCover, upgradeBookWalkerCover } from './sources.js'
+import { bgmType, parseBangumi, slim, parseBooks, parseDetail, parseDoubanBooks, parseDoubanSuggest, parseGoodreads, parseOpenLibrary, parseGamer, parseGamerApi, parseGamerDetail, parseGamerVideo, parseBookWalker, parseBookWalkerApi, parseKingstone, detail, search, upgradeKingstoneCover, upgradeBookWalkerCover } from './sources.js'
 
 describe('Bangumi', () => {
   it('maps a subject to a result', () => {
@@ -228,6 +228,117 @@ describe('巴哈姆特動畫瘋', () => {
     expect(parseGamerDetail(li('導演監督', '金崎貴臣'))).toEqual({ creators: '金崎貴臣', roles: { director: '金崎貴臣' } })
     expect(parseGamerDetail('')).toEqual({ creators: undefined })
   })
+  it('reads the JSON search API', () => {
+    const rows = parseGamerApi({
+      data: {
+        animeList: [
+          { acgSn: 140913, animeSn: 113784, videoSn: 43025, title: '劇場版「進擊的巨人」完結篇 THE LAST ATTACK', cover: 'https://p2.bahamut.com.tw/B/ACG/c/13/0000140913.JPG', dateInfo: '年份：2024/11', totalEpisode: 1 },
+        ],
+      },
+    })
+    expect(rows).toEqual([
+      {
+        source: 'gamer',
+        id: '113784',
+        title: '劇場版「進擊的巨人」完結篇 THE LAST ATTACK',
+        cover: 'https://p2.bahamut.com.tw/B/ACG/c/13/0000140913.JPG',
+        type: 'anime',
+        eps: 1,
+        year: '2024',
+        url: 'https://ani.gamer.com.tw/animeRef.php?sn=113784',
+      },
+    ])
+  })
+  it('treats an API error payload as no results and throws on an unexpected shape', () => {
+    expect(parseGamerApi({ error: { code: 0, message: '請輸入搜尋字串' } })).toEqual([])
+    expect(() => parseGamerApi({})).toThrow()
+  })
+  it('falls back to the search page HTML when the API fails', async () => {
+    const html =
+      "<div><a href='animeRef.php?sn=113826' class='theme-list-main' ><img data-src='https://p2.bahamut.com.tw/B/ACG/c/67/0000140667.JPG'><p class='theme-name'>Silent Witch 沉默魔女的祕密</p><p class='theme-time'>年份：2025/07</p><span class='theme-number'>\n共14集\n</span></a></div>"
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).includes('api.gamer.com.tw')) return new Response('bad gateway', { status: 502 })
+      return new Response(html)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { results, errors } = await search('Silent Witch', 'anime', ['gamer'])
+    expect(errors).toEqual({})
+    expect(results).toEqual([
+      { source: 'gamer', id: '113826', title: 'Silent Witch 沉默魔女的祕密', cover: 'https://p2.bahamut.com.tw/B/ACG/c/67/0000140667.JPG', type: 'anime', eps: 14, year: '2025', url: 'https://ani.gamer.com.tw/animeRef.php?sn=113826' },
+    ])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('does not fetch the HTML page when the API works', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { animeList: [{ animeSn: 1, title: 'A' }] } })))
+    vi.stubGlobal('fetch', fetchMock)
+    const { results, errors } = await search('A', 'anime', ['gamer'])
+    expect(errors).toEqual({})
+    expect(results[0]).toMatchObject({ source: 'gamer', id: '1', title: 'A' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('api.gamer.com.tw/anime/v1/search.php?kw=A')
+  })
+  it('reads director and studio from the video API', () => {
+    expect(parseGamerVideo({ data: { anime: { director: '林祐一郎', maker: 'MAPPA', publisher: '木棉花' } } })).toEqual({
+      creators: 'MAPPA',
+      roles: { director: '林祐一郎', studio: 'MAPPA' },
+    })
+    expect(parseGamerVideo({ data: { anime: { director: '金崎貴臣' } } })).toEqual({ creators: '金崎貴臣', roles: { director: '金崎貴臣' } })
+    expect(() => parseGamerVideo({ error: { message: 'x' } })).toThrow()
+  })
+  it('fetches detail via the video API, resolving videoSn from the 301 redirect', async () => {
+    const fetchMock = vi.fn(async (url) => {
+      const u = String(url)
+      if (u.includes('animeRef.php')) return new Response(null, { status: 301, headers: { Location: 'animeVideo.php?sn=43025' } })
+      if (u.includes('video.php?sn=43025')) {
+        return new Response(JSON.stringify({ data: { anime: { title: 'x', director: '林祐一郎', maker: 'MAPPA', publisher: '木棉花' } } }))
+      }
+      throw new Error(`unexpected ${u}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(detail('gamer', '113784', 'https://ani.gamer.com.tw/animeRef.php?sn=113784')).resolves.toEqual({
+      creators: 'MAPPA',
+      roles: { director: '林祐一郎', studio: 'MAPPA' },
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('animeRef.php?sn=113784')
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ redirect: 'manual' })
+    expect(String(fetchMock.mock.calls[1][0])).toContain('api.gamer.com.tw/mobile_app/anime/v3/video.php?sn=43025')
+  })
+  it('falls back to the HTML page when the video API fails', async () => {
+    const li = (t, c) => `<li class="type"><span class="title">${t}</span><p class="content">${c}</p></li>`
+    let refCalls = 0
+    const fetchMock = vi.fn(async (url) => {
+      const u = String(url)
+      if (u.includes('animeRef.php')) {
+        refCalls += 1
+        if (refCalls === 1) return new Response(null, { status: 301, headers: { Location: 'animeVideo.php?sn=43025' } })
+        return new Response(li('導演監督', '金崎貴臣') + li('製作廠商', 'Studio五組'))
+      }
+      if (u.includes('video.php')) return new Response('bad gateway', { status: 502 })
+      throw new Error(`unexpected ${u}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(detail('gamer', '113784', 'https://ani.gamer.com.tw/animeRef.php?sn=113784')).resolves.toEqual({
+      creators: 'Studio五組',
+      roles: { director: '金崎貴臣', studio: 'Studio五組' },
+    })
+    expect(refCalls).toBe(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+  it('falls back to the HTML page when there is no redirect to resolve videoSn', async () => {
+    const li = (t, c) => `<li class="type"><span class="title">${t}</span><p class="content">${c}</p></li>`
+    const fetchMock = vi.fn(async (url) => {
+      const u = String(url)
+      if (u.includes('animeRef.php')) return new Response(li('導演監督', '金崎貴臣'))
+      throw new Error(`unexpected ${u}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(detail('gamer', '113784', 'https://ani.gamer.com.tw/animeRef.php?sn=113784')).resolves.toEqual({
+      creators: '金崎貴臣',
+      roles: { director: '金崎貴臣' },
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('BOOK☆WALKER', () => {
@@ -239,6 +350,48 @@ describe('BOOK☆WALKER', () => {
     expect(parseBookWalker(html)).toEqual([
       { source: 'bookwalker', id: '140166', title: 'Silent Witch (1) 沉默魔女的祕密', cover: 'https://taiwan-image.bookwalker.com.tw/product/140166/140166_4.jpg', creators: '依空まつり、藤実なんな', type: 'book', url: 'https://www.bookwalker.com.tw/product/140166' },
     ])
+  })
+  it('reads the JSON search API', () => {
+    const rows = parseBookWalkerApi({
+      status: true,
+      data: [
+        { product_id: 309591, product_name: '魔法★探險家 (10)', restricted_status: 2, source: { authors_name: '入栖,神奈月昇', author_name_ary: ['入栖', '神奈月昇'] } },
+        { product_id: 309588, product_name: '安心國小13：老師不公平', source: { authors_name: '岑澎維' } },
+        { product_id: 309584, product_name: '高嶺之花也有慾望', restricted_status: 1, source: { author_name_ary: ['蟹宇まい'] } },
+        { product_id: 0, product_name: 'skip me' },
+      ],
+    })
+    expect(rows).toEqual([
+      { source: 'bookwalker', id: '309591', title: '魔法★探險家 (10)', cover: 'https://taiwan-image.bookwalker.com.tw/product/309591/309591_1.jpg', creators: '入栖、神奈月昇', type: 'book', url: 'https://www.bookwalker.com.tw/product/309591' },
+      { source: 'bookwalker', id: '309588', title: '安心國小13：老師不公平', cover: 'https://taiwan-image.bookwalker.com.tw/product/309588/309588_1.jpg', creators: '岑澎維', type: 'book', url: 'https://www.bookwalker.com.tw/product/309588' },
+      { source: 'bookwalker', id: '309584', title: '高嶺之花也有慾望', cover: 'https://taiwan-image.bookwalker.com.tw/product/309584/309584_1_mask.jpg', creators: '蟹宇まい', type: 'book', url: 'https://www.bookwalker.com.tw/product/309584' },
+    ])
+  })
+  it('throws on an unexpected API shape so the HTML fallback runs, and accepts an empty list', () => {
+    expect(() => parseBookWalkerApi({ status: false })).toThrow()
+    expect(parseBookWalkerApi({ status: true, data: [] })).toEqual([])
+  })
+  it('falls back to the search page HTML when the API fails', async () => {
+    const html = `<div class="bookitem"><a href="https://www.bookwalker.com.tw/product/140166"><div class="bookcover"><img data-src="https://taiwan-image.bookwalker.com.tw/product/140166/140166_4.jpg"></div><h4 class="bookname" >Silent Witch (1) 沉默魔女的祕密</h4>
+            <h5 class="booknamesub" >依空まつり/藤実なんな</h5></a></div>`
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).includes('/api/search')) return new Response('bad gateway', { status: 502 })
+      return new Response(html)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { results, errors } = await search('Silent Witch', 'book', ['bookwalker'])
+    expect(errors).toEqual({})
+    expect(results[0]).toMatchObject({ source: 'bookwalker', id: '140166', title: 'Silent Witch (1) 沉默魔女的祕密', creators: '依空まつり、藤実なんな' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('does not fetch the HTML page when the API works', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: true, data: [{ product_id: 42, product_name: 'T', source: { author_name_ary: ['A'] } }] })))
+    vi.stubGlobal('fetch', fetchMock)
+    const { results, errors } = await search('T', 'book', ['bookwalker'])
+    expect(errors).toEqual({})
+    expect(results[0]).toMatchObject({ source: 'bookwalker', id: '42', title: 'T', creators: 'A' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/api/search?w=T')
   })
 })
 

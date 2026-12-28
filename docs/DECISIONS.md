@@ -52,6 +52,8 @@
 | **豆瓣**         | ✅ 電影：`movie.douban.com/j/subject_suggest?q=`；書：`search.douban.com/book/subject_search` 頁面內有 `window.__DATA__` JSON；詳情頁可解析 | ⚠️ 豆瓣常封鎖資料中心 IP，Cloudflare Worker 可能遇到 403/驗證，需上線實測；失敗時顯示「此來源暫時無法使用」並不影響其他來源 |
 | **博客來**       | ✅ `search.books.com.tw/search/query/key/{關鍵字}`（可用 ISBN）回 HTML，解析即可；注意**帶 `/cat/BKA` 的網址會 403**，不要用                | 同樣可能被 Worker IP 擋，需上線實測                                                                                         |
 | **金石堂**       | ✅ `www.kingstone.com.tw/search/key/{關鍵字}` 回 HTML；只解析商品卡的「中文書／電子書」分類，排除周邊                                       | 搜尋頁會混放文具與周邊，需持續以分類標記過濾；搜尋結果載入後及選取時補抓商品頁 `og:image` 以取得較高解析封面                         |
+| **動畫瘋**       | ✅ 搜尋內部 API `api.gamer.com.tw/anime/v1/search.php?kw=`（參數是 `kw`）；詳情先由 `animeRef.php` 的 301 取得 `videoSn` 再打 `api.gamer.com.tw/mobile_app/anime/v3/video.php?sn=`；失敗時退回 `ani.gamer.com.tw` HTML | 非官方端點，無公開文件；封面兩者相同（肖像封面 227×320，無更大版本）                                                          |
+| **BOOK☆WALKER**  | ✅ 內部 API `www.bookwalker.com.tw/api/search?w=` 回 JSON（參數是 `w`，用 `keyword` 會忽略並回預設清單）；失敗時退回搜尋頁 HTML；封面由 CDN 路徑組出 | 非官方端點，無公開文件                                                                                                      |
 | **Goodreads**    | ✅ 搜尋頁 200、`/book/auto_complete?format=json` 回 JSON                                                                                    | 以 auto_complete 為主，詳情頁解析為輔                                                                                       |
 | 備援（我額外加） | Open Library API（有 CORS、免費）作為國外書籍備援；Google Books 今日已被配額限制，不採用                                                    | 低優先                                                                                                                      |
 

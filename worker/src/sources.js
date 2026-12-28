@@ -116,9 +116,42 @@ export function parseGamerDetail(html) {
   const field = (name) => stripTags(html.match(new RegExp(String.raw`<span class="title">${name}</span>\s*<p class="content">([\s\S]*?)</p>`))?.[1] ?? '') || undefined
   return { creators: field('製作廠商') ?? field('導演監督'), roles: rolesOf({ director: field('導演監督'), studio: field('製作廠商') }) }
 }
+/** JSON search API (api.gamer.com.tw); the parameter is `kw` */
+export function parseGamerApi(json) {
+  if (!json || typeof json !== 'object') throw new Error('gamer api: bad response')
+  if (json.error) return []
+  if (!Array.isArray(json.data?.animeList)) throw new Error('gamer api: bad response')
+  return json.data.animeList
+    .filter((a) => a?.animeSn && a.title)
+    .map((a) => ({
+      source: 'gamer',
+      id: String(a.animeSn),
+      title: a.title,
+      cover: https(a.cover),
+      type: 'anime',
+      eps: Number(a.totalEpisode) || undefined,
+      year: year(a.dateInfo),
+      url: `https://ani.gamer.com.tw/animeRef.php?sn=${a.animeSn}`,
+    }))
+    .slice(0, 15)
+}
 async function gamer(q) {
-  const res = await get(`https://ani.gamer.com.tw/search.php?keyword=${encodeURIComponent(q)}`)
-  return parseGamer(await res.text())
+  try {
+    const res = await get(`https://api.gamer.com.tw/anime/v1/search.php?kw=${encodeURIComponent(q)}`)
+    return parseGamerApi(await res.json())
+  } catch {
+    // fallback: the search page's HTML
+    const res = await get(`https://ani.gamer.com.tw/search.php?keyword=${encodeURIComponent(q)}`)
+    return parseGamer(await res.text())
+  }
+}
+/** video.php detail: director / studio / publisher, same as the page's 導演監督 / 製作廠商 */
+export function parseGamerVideo(json) {
+  const a = json?.data?.anime
+  if (!a || typeof a !== 'object') throw new Error('gamer video api: bad response')
+  const director = stripTags(String(a.director ?? '')) || undefined
+  const studio = stripTags(String(a.maker ?? '')) || undefined
+  return { creators: studio ?? director, roles: rolesOf({ director, studio }) }
 }
 
 // ---------- Douban ----------
@@ -222,9 +255,39 @@ export function parseBookWalker(html) {
   }
   return out.slice(0, 15)
 }
+/** JSON search API; the parameter is `w` (not `keyword` — unknown params return the default listing) and the response has no cover field */
+export function parseBookWalkerApi(json) {
+  if (!json || typeof json !== 'object' || json.status !== true || !Array.isArray(json.data)) throw new Error('bookwalker api: bad response')
+  return json.data
+    .filter((x) => x?.product_id && x.product_name)
+    .map((x) => {
+      const id = String(x.product_id)
+      const raw = Array.isArray(x.source?.author_name_ary) ? x.source.author_name_ary : String(x.source?.authors_name ?? '').split(/[,，]/)
+      const authors = [...new Set(raw.map((s) => String(s).trim()).filter(Boolean))]
+      // restricted works use the site's masked cover, as the search page does
+      const masked = x.restricted_status === 1 || x.image_mask === 1
+      return {
+        source: 'bookwalker',
+        id,
+        title: String(x.product_name).trim(),
+        cover: `https://taiwan-image.bookwalker.com.tw/product/${id}/${id}_1${masked ? '_mask' : ''}.jpg`,
+        creators: authors.join('、') || undefined,
+        type: 'book',
+        url: `https://www.bookwalker.com.tw/product/${id}`,
+      }
+    })
+    .slice(0, 15)
+}
 async function bookwalker(q) {
-  const res = await get(`https://www.bookwalker.com.tw/search?w=${encodeURIComponent(q)}&mid=0`)
-  return parseBookWalker(await res.text())
+  const q2 = encodeURIComponent(q)
+  try {
+    const res = await get(`https://www.bookwalker.com.tw/api/search?w=${q2}`)
+    return parseBookWalkerApi(await res.json())
+  } catch {
+    // fallback: the search page's HTML
+    const res = await get(`https://www.bookwalker.com.tw/search?w=${q2}&mid=0`)
+    return parseBookWalker(await res.text())
+  }
 }
 
 // ---------- 金石堂 (only books, not the mixed merchandise in search results) ----------
@@ -389,8 +452,21 @@ export async function detail(source, id, url) {
     return { creators: r.creators, roles: r.roles, cover: r.cover }
   }
   if (source === 'gamer') {
-    const { creators, roles } = parseGamerDetail(await (await get(`https://ani.gamer.com.tw/animeRef.php?sn=${encodeURIComponent(id)}`)).text())
-    return { creators, roles }
+    try {
+      // animeRef redirects (301) to animeVideo.php?sn=<videoSn>, which the detail API needs
+      const ref = await fetch(`https://ani.gamer.com.tw/animeRef.php?sn=${encodeURIComponent(id)}`, {
+        redirect: 'manual',
+        headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'zh-TW,zh;q=0.9,en;q=0.7' },
+      })
+      const videoSn = (ref.headers.get('Location') ?? '').match(/animeVideo\.php\?sn=(\d+)/)?.[1]
+      if (!videoSn) throw new Error('gamer: no video sn')
+      const res = await get(`https://api.gamer.com.tw/mobile_app/anime/v3/video.php?sn=${videoSn}`)
+      return parseGamerVideo(await res.json())
+    } catch {
+      // fallback: the reference page's HTML (redirects to the video page)
+      const { creators, roles } = parseGamerDetail(await (await get(`https://ani.gamer.com.tw/animeRef.php?sn=${encodeURIComponent(id)}`)).text())
+      return { creators, roles }
+    }
   }
   const u = new URL(url)
   if (!DETAIL_HOSTS.includes(u.hostname)) throw new Error('host not allowed')
