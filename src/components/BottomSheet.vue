@@ -5,19 +5,32 @@ import { X } from '@/lib/uiIcons'
 import { lockScroll } from '@/lib/scrollLock'
 
 /** `high`: for a sheet opened from a small window, which would otherwise cover it */
-const { fade = true } = defineProps<{ title?: string; subtitle?: string; /** small print right under the title, inside the header */ hint?: string; fade?: boolean; high?: boolean }>()
+/** changing this (e.g. a filter inside the sheet) puts the list back at the top */
+const { fade = true, resetKey, stableHeight = false } = defineProps<{ title?: string; subtitle?: string; /** small print right under the title, inside the header */ hint?: string; fade?: boolean; high?: boolean; resetKey?: string | number; /** lock the scroll area's height to what it was when opened, so filtering inside does not resize the sheet */ stableHeight?: boolean }>()
 const open = defineModel<boolean>({ required: true })
 
 /** the fades above and below the pinned bars only make sense while the list actually scrolls */
 const scrolls = ref(false)
+/** at the very top nothing is hidden under the header, so the top fade would only wash over the first item */
+const atTop = ref(true)
 /** scrolled all the way down: nothing is left to fade out above the bottom bar */
 const atEnd = ref(true)
+const scroller = ref<HTMLElement | null>(null)
+/** the height captured on open, used when `stableHeight` is set */
+const lockedHeight = ref<number | null>(null)
 let watcher: ResizeObserver | undefined
 function watchScroll(el: unknown) {
   watcher?.disconnect()
-  if (!(el instanceof HTMLElement)) return
+  scroller.value = el instanceof HTMLElement ? el : null
+  if (!(el instanceof HTMLElement)) {
+    lockedHeight.value = null
+    return
+  }
   const check = () => {
+    // first positive measurement after layout; later content changes must not move it
+    if (stableHeight && lockedHeight.value == null && el.clientHeight > 0) lockedHeight.value = el.clientHeight
     scrolls.value = el.scrollHeight > el.clientHeight + 1
+    atTop.value = el.scrollTop <= 1
     atEnd.value = el.scrollTop + el.clientHeight >= el.scrollHeight - 2
   }
   el.addEventListener('scroll', check, { passive: true })
@@ -32,6 +45,12 @@ const route = useRoute()
 watch(
   () => route.fullPath,
   () => (open.value = false),
+)
+
+watch(
+  () => resetKey,
+  () => scroller.value?.scrollTo({ top: 0 }),
+  { flush: 'post' },
 )
 
 /** keep the page behind from scrolling while the sheet is open */
@@ -82,12 +101,13 @@ onBeforeUnmount(() => {
         </div>
         <div
           :ref="watchScroll"
-          class="-mt-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1.5 [scrollbar-gutter:stable]"
+          :style="lockedHeight != null ? { flex: '1 1 auto', height: `${lockedHeight}px` } : undefined"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 [scrollbar-gutter:stable]"
           :class="!$slots.footer && 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'"
         >
           <!-- pinned to the top of the scroll area, with a fade under it -->
           <div v-if="$slots.search" class="sticky top-0 z-10 -mx-5 bg-bg px-5 pb-3"
-            :class="fade && scrolls && 'after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-bg after:to-transparent'">
+            :class="fade && scrolls && !atTop && 'after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-bg after:to-transparent'">
             <slot name="search" />
           </div>
           <slot />

@@ -6,7 +6,7 @@ import HeatmapTab from './HeatmapTab.vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import WorkCover from '@/components/WorkCover.vue'
 import { formatScore, scoreOf } from '@/lib/ratings'
-import { typeLabel } from '@/lib/meta'
+import { typeLabel, workTypes } from '@/lib/meta'
 
 const props = defineProps<{ summary: Summary; events: DayEvent[]; range: Range }>()
 
@@ -14,11 +14,23 @@ const props = defineProps<{ summary: Summary; events: DayEvent[]; range: Range }
 const listOpen = ref(false)
 const listTitle = ref('')
 const listItems = ref<Item[]>([])
+/** '' = 全部; the list can be narrowed to one type from the drawer itself */
+const typeFilter = ref('')
 function openList(title: string, items: Item[]) {
   listTitle.value = title
   listItems.value = items
+  typeFilter.value = ''
   listOpen.value = true
 }
+/** one chip per type that actually appears in this list, in the user's type order, with its count */
+const listTypes = computed(() => {
+  const counts = new Map<string, number>()
+  for (const i of listItems.value) counts.set(i.work.type, (counts.get(i.work.type) ?? 0) + 1)
+  return workTypes()
+    .filter((t) => counts.has(t.value))
+    .map((t) => ({ value: t.value as string, label: t.label, count: counts.get(t.value) ?? 0 }))
+})
+const visibleItems = computed(() => (typeFilter.value ? listItems.value.filter((i) => i.work.type === typeFilter.value) : listItems.value))
 const openRating = (value: number) => openList(`${formatScore(scoreOf(value) ?? 0)} 分`, props.summary.ratedItems.filter((i) => i.record.rating === value))
 const STATES = [
   { key: 'finished', label: '看完' },
@@ -58,9 +70,19 @@ const maxDist = computed(() => Math.max(1, ...props.summary.distribution.map((d)
     </ul>
   </div>
 
-  <BottomSheet v-model="listOpen" :title="listTitle" :subtitle="`（共 ${listItems.length} 部）`">
+  <BottomSheet v-model="listOpen" :title="listTitle" :subtitle="`（共 ${listItems.length} 部）`" :reset-key="typeFilter" stable-height>
+    <template v-if="listTypes.length > 1" #search>
+      <div v-drag-scroll class="scrollbar-none -mx-5 flex gap-2 overflow-x-auto px-5 py-1 [scroll-padding-inline:1.25rem]">
+        <button class="chip shrink-0" :class="!typeFilter && 'chip-on'" @click="typeFilter = ''">
+          全部 <span class="text-xs font-normal opacity-60 tabular-nums">{{ listItems.length }}</span>
+        </button>
+        <button v-for="t in listTypes" :key="t.value" class="chip shrink-0" :class="typeFilter === t.value && 'chip-on'" @click="typeFilter = t.value">
+          {{ t.label }} <span class="text-xs font-normal opacity-60 tabular-nums">{{ t.count }}</span>
+        </button>
+      </div>
+    </template>
     <ul class="card divide-y divide-line p-0">
-      <li v-for="i in listItems" :key="i.record.id">
+      <li v-for="i in visibleItems" :key="i.record.id">
         <RouterLink :to="`/work/${i.work.id}`" class="flex items-center gap-3 px-4 py-3">
           <WorkCover :src="i.work.cover" :title="i.work.title" :icon-size="13" class="h-[52px] w-[37px] shrink-0" />
           <span class="min-w-0 flex-1">
