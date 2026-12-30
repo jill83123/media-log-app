@@ -11,8 +11,6 @@ const open = defineModel<boolean>({ required: true })
 
 /** the fades above and below the pinned bars only make sense while the list actually scrolls */
 const scrolls = ref(false)
-/** at the very top nothing is hidden under the header, so the top fade would only wash over the first item */
-const atTop = ref(true)
 /** scrolled all the way down: nothing is left to fade out above the bottom bar */
 const atEnd = ref(true)
 const scroller = ref<HTMLElement | null>(null)
@@ -30,7 +28,6 @@ function watchScroll(el: unknown) {
     // first positive measurement after layout; later content changes must not move it
     if (stableHeight && lockedHeight.value == null && el.clientHeight > 0) lockedHeight.value = el.clientHeight
     scrolls.value = el.scrollHeight > el.clientHeight + 1
-    atTop.value = el.scrollTop <= 1
     atEnd.value = el.scrollTop + el.clientHeight >= el.scrollHeight - 2
   }
   el.addEventListener('scroll', check, { passive: true })
@@ -105,9 +102,8 @@ onBeforeUnmount(() => {
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 [scrollbar-gutter:stable]"
           :class="!$slots.footer && 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'"
         >
-          <!-- pinned to the top of the scroll area, with a fade under it -->
-          <div v-if="$slots.search" class="sticky top-0 z-10 -mx-5 bg-bg px-5 pb-3"
-            :class="fade && scrolls && !atTop && 'after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-bg after:to-transparent'">
+          <!-- pinned to the top of the scroll area -->
+          <div v-if="$slots.search" class="sticky top-0 z-10 -mx-5 bg-bg px-5 pb-3">
             <slot name="search" />
           </div>
           <slot />
