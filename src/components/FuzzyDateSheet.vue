@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, ChevronLeft, ChevronRight } from '@/lib/uiIcons'
-import { addDays, monthGrid, precision, today, weekday, WEEKDAYS, ym, type Precision } from '@/lib/date'
+import { addDays, earliest, latest, monthGrid, precision, today, weekday, WEEKDAYS, ym, type Precision } from '@/lib/date'
 import BottomSheet from './BottomSheet.vue'
 
-/** `dayOnly`: a full date is required (no year-only / month-only, no clearing); `max`: the last day that can be picked */
-const props = defineProps<{ title?: string; dayOnly?: boolean; max?: string }>()
+/** `dayOnly`: a full date is required (no year-only / month-only, no clearing); `min`/`max`: the first/last day that can be picked */
+const props = defineProps<{ title?: string; dayOnly?: boolean; min?: string; max?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 /** '' | YYYY | YYYY-MM | YYYY-MM-DD */
 const model = defineModel<string>({ required: true })
@@ -38,11 +38,20 @@ watch(open, (o) => {
 const pad = (n: number) => String(n).padStart(2, '0')
 const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate()
 const monthStr = computed(() => `${year.value}-${pad(month.value)}`)
+const minDay = computed(() => (props.min ? earliest(props.min) : ''))
+const maxDay = computed(() => (props.max ? latest(props.max) : ''))
 const cells = computed(() => monthGrid(monthStr.value))
 const result = computed(() =>
   mode.value === 'year' ? `${year.value}` : mode.value === 'month' ? monthStr.value : `${monthStr.value}-${pad(Math.min(day.value, daysIn(year.value, month.value)))}`,
 )
 const chosenDay = computed(() => `${monthStr.value}-${pad(Math.min(day.value, daysIn(year.value, month.value)))}`)
+/** the picked date (with its own precision) falls outside min/max */
+const outOfRange = computed(() => {
+  if (precision(result.value) === 'none') return false
+  if (minDay.value && latest(result.value) < minDay.value) return true
+  if (maxDay.value && earliest(result.value) > maxDay.value) return true
+  return false
+})
 
 const modes: { id: Mode; label: string }[] = [
   { id: 'year', label: '只填年' },
@@ -70,10 +79,12 @@ function step(n: number) {
   year.value = Math.floor(t / 12)
   month.value = (t % 12) + 1
 }
-const nextBlocked = computed(() => !!props.max && ym(props.max) <= monthStr.value)
+const prevBlocked = computed(() => !!minDay.value && minDay.value.slice(0, 7) >= monthStr.value)
+const nextBlocked = computed(() => !!maxDay.value && maxDay.value.slice(0, 7) <= monthStr.value)
 
 function pickDay(d: string) {
-  if (props.max && d > props.max) return
+  if (minDay.value && d < minDay.value) return
+  if (maxDay.value && d > maxDay.value) return
   if (ym(d) !== monthStr.value) {
     year.value = Number(d.slice(0, 4))
     month.value = Number(d.slice(5, 7))
@@ -86,6 +97,7 @@ function pickMonth(m: number) {
 }
 
 function confirm() {
+  if (outOfRange.value) return
   model.value = result.value
   open.value = false
 }
@@ -94,6 +106,8 @@ function clear() {
   open.value = false
 }
 function goTo(d: string) {
+  if (minDay.value && d < minDay.value) return
+  if (maxDay.value && d > maxDay.value) return
   year.value = Number(d.slice(0, 4))
   month.value = Number(d.slice(5, 7))
   day.value = Number(d.slice(8, 10))
@@ -140,7 +154,7 @@ const shortcuts = [
     <!-- a day: the month's calendar, month by month -->
     <template v-else>
       <div class="mb-2 flex items-center justify-between">
-        <button class="icon-btn border-0 bg-transparent" aria-label="上個月" @click="step(-1)"><ChevronLeft :size="22" /></button>
+        <button class="icon-btn border-0 bg-transparent disabled:opacity-30" aria-label="上個月" :disabled="prevBlocked" @click="step(-1)"><ChevronLeft :size="22" /></button>
         <button class="flex items-center gap-1 rounded-lg px-2 py-1 text-lg font-semibold" aria-label="換年月" @click="jumping = true">{{ year }} 年 {{ month }} 月<ChevronDown :size="16" class="text-muted" /></button>
         <button class="icon-btn border-0 bg-transparent disabled:opacity-30" aria-label="下個月" :disabled="nextBlocked" @click="step(1)"><ChevronRight :size="22" /></button>
       </div>
@@ -157,7 +171,7 @@ const shortcuts = [
             d !== chosenDay && d === today() ? 'border border-primary font-semibold text-primary' : '',
             d !== chosenDay && ym(d) !== monthStr ? 'text-muted/40' : '',
             d !== chosenDay && ym(d) === monthStr && weekday(d) === 0 ? 'text-danger' : '',
-            max && d > max ? 'pointer-events-none opacity-30' : '',
+            (minDay && d < minDay) || (maxDay && d > maxDay) ? 'pointer-events-none opacity-30' : '',
           ]"
           :aria-label="d"
           @click="pickDay(d)"
@@ -173,7 +187,7 @@ const shortcuts = [
     <template #footer>
       <div class="grid gap-2" :class="!dayOnly && 'grid-cols-[auto_1fr]'">
         <button v-if="!dayOnly" class="btn btn-ghost" @click="clear">清除</button>
-        <button class="btn btn-primary" @click="confirm">確定 {{ result.replaceAll('-', '/') }}</button>
+        <button class="btn btn-primary disabled:opacity-40" :disabled="outOfRange" @click="confirm">確定 {{ result.replaceAll('-', '/') }}</button>
       </div>
     </template>
   </BottomSheet>

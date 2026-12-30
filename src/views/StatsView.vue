@@ -43,9 +43,25 @@ const olderYears = computed(() => {
   const last = Number(today().slice(0, 4)) - 2
   return Number.isFinite(first) ? Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => last - i) : []
 })
-/** 全部 first, then the narrower ranges, then the older years, 自訂 last */
+/** the chosen custom dates as text, '' when none have been picked yet */
+const customText = computed(() => {
+  const { from, to } = custom.value
+  if (!from || !to) return ''
+  const a = formatFuzzy(from)
+  const b = formatFuzzy(to)
+  if (a === b) return a
+  // drop the parts the end shares with the start: 2026/12/01～30, or 2026/01/01～12/30
+  const ap = a.split('/')
+  const bp = b.split('/')
+  let n = 0
+  while (n < ap.length && n < bp.length && ap[n] === bp[n]) n++
+  return `${a}～${n > 0 && n < bp.length ? bp.slice(n).join('/') : b}`
+})
+/** 全部 first, then the narrower ranges, then the older years, 自訂 last (with the chosen dates in its label) */
 const rangeItems = computed(() => {
-  const presets = [...RANGE_PRESETS].sort((a, b) => Number(b.id === 'all') - Number(a.id === 'all')).map((p) => ({ value: p.id as string, label: p.label }))
+  const presets = [...RANGE_PRESETS]
+    .sort((a, b) => Number(b.id === 'all') - Number(a.id === 'all'))
+    .map((p) => ({ value: p.id as string, label: p.id === 'custom' && customText.value ? `自訂（${customText.value}）` : p.label }))
   const years = olderYears.value.map((y) => ({ value: `y:${y}`, label: `${y} 年` }))
   const at = presets.findIndex((p) => p.value === 'custom')
   return [...presets.slice(0, at), ...years, ...presets.slice(at)]
@@ -81,8 +97,7 @@ const typeOpen = ref(false)
 const rangeOpen = ref(false)
 const typeTitle = computed(() => typeItems.value.find((t) => t.value === typeId.value)?.label ?? '全部')
 const rangeLabel = computed(() => {
-  const { from, to } = custom.value
-  if (rangeId.value === 'custom' && from && to) return from === to ? formatFuzzy(from) : `${formatFuzzy(from)} – ${formatFuzzy(to)}`
+  if (rangeId.value === 'custom' && customText.value) return rangePick.value.startsWith('y:') ? formatFuzzy(custom.value.from) : '自訂時間'
   return rangeItems.value.find((r) => r.value === rangeId.value)?.label ?? ''
 })
 </script>
@@ -99,8 +114,11 @@ const rangeLabel = computed(() => {
     <form class="card w-full max-w-[23rem] space-y-4 p-5 shadow-xl" role="dialog" aria-label="自訂時間範圍" @submit.prevent="applyCustom">
       <h2 class="pb-1 text-lg leading-snug font-bold">自訂時間範圍</h2>
       <FuzzyDateField v-model="draft.from" label="從" />
-      <FuzzyDateField v-model="draft.to" label="到" />
-      <button type="submit" class="btn btn-primary w-full disabled:opacity-40" :disabled="!draft.from && !draft.to">確定</button>
+      <FuzzyDateField v-model="draft.to" label="到" :min="draft.from ? earliest(draft.from) : undefined" />
+      <div class="grid grid-cols-[auto_1fr] gap-2">
+        <button type="button" class="btn btn-ghost disabled:opacity-40" :disabled="!draft.from && !draft.to" @click="draft = { from: '', to: '' }">清除</button>
+        <button type="submit" class="btn btn-primary disabled:opacity-40" :disabled="!draft.from && !draft.to">確定</button>
+      </div>
     </form>
   </PopupDialog>
 
