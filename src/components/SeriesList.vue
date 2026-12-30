@@ -14,7 +14,7 @@ import WorkCover from '@/components/WorkCover.vue'
  * Pressing and holding a row asks for the order to be edited: while `editing`, the rows carry a grip (or can be dragged directly in grid mode),
  * and every new order is reported; saving it is up to the page.
  */
-const props = defineProps<{ rows: SeriesRow[]; searching?: boolean; editing?: boolean }>()
+const props = defineProps<{ rows: SeriesRow[]; searching?: boolean; editing?: boolean; sortable?: boolean; emptyText?: string }>()
 const emit = defineEmits<{ edit: []; order: [string[]] }>()
 const data = useData()
 const settings = useSettings()
@@ -23,7 +23,7 @@ const grid = computed(() => settings.s.seriesListView === 'grid')
 // ---- press and hold: edit the order ----
 const { press: holdPress, swallowClick } = useLongPress(500, 8)
 function press(e: PointerEvent) {
-  if (props.editing) return
+  if (props.editing || props.sortable === false) return
   holdPress(e, () => emit('edit'))
 }
 
@@ -55,7 +55,7 @@ function gridDown(e: PointerEvent, id: string) {
 </script>
 
 <template>
-  <p v-if="data.ready && !rows.length" class="empty-state [--empty-top:20rem]">{{ searching ? '沒有符合的系列' : '這個類型還沒有系列' }}</p>
+  <p v-if="data.ready && !rows.length" class="empty-state [--empty-top:20rem]">{{ searching ? '沒有符合的系列' : (emptyText ?? '這個類型還沒有系列') }}</p>
   <!-- covers: while editing, a series is picked up anywhere and follows the finger while the others slide out of the way -->
   <TransitionGroup
     v-else-if="grid"

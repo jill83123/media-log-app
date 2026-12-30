@@ -23,7 +23,7 @@
 | `record`（一次觀看/閱讀，即「週目」） | id、workId、round（第幾次）、status、progress{current,total,unit,infinite}、rating(0.5–5)或空、startDate、endDate、review（心得，Markdown）、`deleted`                                                                    |
 | `progressLog`（進度歷史）             | id、recordId、progress、date（可模糊）、note（今日筆記）— 同一週目的每次更新都留一筆，如截圖的時間軸                                                                                                                      |
 | `progressChange`（進度修改紀錄）      | id、workId、recordId、round、at（修改的精確時間）、before/after、unit — 每次目前進度變更都留一筆；保留 1 年，超過自動移除，使用者在作品頁「查看修改紀錄」可單筆或全部手動刪除                                                                                                                      |
-| `tag`（標籤）                         | 使用者自建，多對多。分類已併入標籤：舊分類會自動轉成同名標籤，`category` 表只為相容舊資料與同步而保留，畫面上不再有分類                                                                                                   |
+| `tag`（標籤）                         | 使用者自建，多對多，`order` 為自訂顯示順序；分類已併入標籤：舊分類會自動轉成同名標籤，`category` 表只為相容舊資料與同步而保留，畫面上不再有分類                                                                           |
 | `ratingScale`                         | 10 級預設文案（5.0 神作…0.5 踩雷），使用者可改每級的名稱與說明                                                                                                                                                            |
 | `meta`                                | 設定、同步狀態                                                                                                                                                                                                            |
 

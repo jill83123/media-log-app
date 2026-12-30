@@ -60,7 +60,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 | `/stats`                                                                    | `StatsView`    | 分頁「總覽」`stats/OverviewTab`（內含 `HeatmapTab`）、「心得」`stats/ReviewsTab`                                                                     |
 | `/calendar`                                                                 | `CalendarView` | 月曆（用 `stats/CalendarTab`）                                                                                                                       |
 | `/settings`                                                                 | `SettingsView` | 入口；子頁 `views/settings/`：Types、Ratings、Appearance、Sources、Notify（每日提醒／換日時間）、Sync                                                |
-| `/manage/tags`                                                              | `ManageView`   | 標籤管理（依使用次數排序）                                                                                                                           |
+| `/manage/tags`                                                              | `ManageView`   | 標籤管理（新增、鉛筆編輯、左側把手直接拖曳排序；點標籤開作品／系列頁）                                                                         |
 | `/dev`                                                                      | `DevView`      | 元件試玩                                                                                                                                             |
 | `meta.nav` = 底部導覽項目。捲動位置行為與 `scroll` 狀態在 router/index.ts。 |
 

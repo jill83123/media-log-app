@@ -77,8 +77,15 @@ export const useData = defineStore('data', () => {
     for (const w of works.value) for (const id of tagIdsOf.value(w)) m.set(id, (m.get(id) ?? 0) + 1)
     return m
   })
-  /** the tags, most used first (ties by name): the order every tag list shows */
-  const tagsByUse = computed(() => [...tags.value].sort((a, b) => (tagUse.value.get(b.id) ?? 0) - (tagUse.value.get(a.id) ?? 0) || a.name.localeCompare(b.name)))
+  /** the user's tag order first; tags without an order follow, most used first (ties by name) */
+  const tagsByUse = computed(() =>
+    [...tags.value].sort((a, b) => {
+      const ao = a.order ?? Infinity
+      const bo = b.order ?? Infinity
+      if (ao !== bo) return ao - bo
+      return (tagUse.value.get(b.id) ?? 0) - (tagUse.value.get(a.id) ?? 0) || a.name.localeCompare(b.name)
+    }),
+  )
 
   /** the record that shows on the work's card: the newest round */
   const latestRecord = computed(() => {

@@ -13,7 +13,7 @@ import { useRouter } from 'vue-router'
 import { loadDemo } from '@/lib/demo'
 import { useUi } from '@/stores/ui'
 import { ArrowUpDown, Check, X, GalleryVerticalEnd, ChevronDown, ChevronLeft, Cloud, Filter, LoaderCircle, LayoutGrid, List, Plus, Search } from '@/lib/uiIcons'
-import { seriesRows } from '@/lib/seriesList'
+import { seriesRows, type SeriesRow } from '@/lib/seriesList'
 import { createSeries, put } from '@/lib/repo'
 import PopupDialog from '@/components/PopupDialog.vue'
 import PillTabs from '@/components/PillTabs.vue'
@@ -67,8 +67,9 @@ function applyQuery() {
   listing = typeof tag === 'string' || (typeof creator === 'string' && !!creator)
 }
 /** on a tag's or a creator's page the title is its name, not a type */
+const tagId = computed(() => (typeof route.query.tag === 'string' ? route.query.tag : ''))
 const tagName = computed(() => {
-  if (typeof route.query.tag === 'string') return data.tags.find((t) => t.id === route.query.tag)?.name ?? '標籤'
+  if (tagId.value) return data.tags.find((t) => t.id === tagId.value)?.name ?? '標籤'
   return typeof route.query.creator === 'string' ? route.query.creator : ''
 })
 applyQuery()
@@ -90,6 +91,8 @@ watch(
 const sheet = ref(false)
 /** the works, or the series of this type */
 const libTab = ref<'works' | 'series'>('works')
+/** opening a tag starts on its works tab */
+watch(tagId, (id) => id && (libTab.value = 'works'))
 /** a new series is made from its name, and opens right away to put works in */
 const newSeriesOpen = ref(false)
 const newSeriesName = ref('')
@@ -170,6 +173,15 @@ const rows = computed(() => {
 const sMinRating = ref(0)
 const sUnrated = ref(false)
 const sTagIds = ref<string[]>([])
+function sortSeries(list: SeriesRow[]) {
+  const s = settings.s.seriesSort
+  const down = settings.s.seriesDir === 'down'
+  if (s === 'name') return [...list].sort((a, b) => (down ? 1 : -1) * a.name.localeCompare(b.name, 'zh-Hant'))
+  if (s === 'count') return [...list].sort((a, b) => (down ? b.count - a.count : a.count - b.count))
+  if (s === 'time') return [...list].sort((a, b) => (down ? b.updatedAt - a.updatedAt : a.updatedAt - b.updatedAt))
+  if (s === 'rating') return byScore(list, (r) => r.rating, down)
+  return list
+}
 const seriesList = computed(() => {
   const q = f.value.query.trim().toLowerCase()
   const type = settings.s.libraryType
@@ -178,13 +190,18 @@ const seriesList = computed(() => {
   if (sTagIds.value.length) list = list.filter((r) => sTagIds.value.every((t) => r.tagIds.includes(t)))
   if (sUnrated.value) list = list.filter((r) => r.rating == null)
   else if (sMinRating.value) list = list.filter((r) => (r.rating ?? 0) >= sMinRating.value)
-  const s = settings.s.seriesSort
-  const down = settings.s.seriesDir === 'down'
-  if (s === 'name') return [...list].sort((a, b) => (down ? 1 : -1) * a.name.localeCompare(b.name, 'zh-Hant'))
-  if (s === 'count') return [...list].sort((a, b) => (down ? b.count - a.count : a.count - b.count))
-  if (s === 'time') return [...list].sort((a, b) => (down ? b.updatedAt - a.updatedAt : a.updatedAt - b.updatedAt))
-  if (s === 'rating') return byScore(list, (r) => r.rating, down)
-  return list
+  return sortSeries(list)
+})
+/** a tag's page: the series carrying it themselves, or with a work that carries it */
+const tagSeriesList = computed(() => {
+  const id = tagId.value
+  if (!id) return []
+  const withTag = new Set<string>()
+  for (const s of data.series) if (s.tagIds?.includes(id)) withTag.add(s.id)
+  for (const w of data.works) if (w.seriesId && data.tagIdsOf(w).includes(id)) withTag.add(w.seriesId)
+  const q = f.value.query.trim().toLowerCase()
+  const list = seriesRows(data.series, data.works).filter((r) => withTag.has(r.id) && (!f.value.types.length || !r.group || f.value.types.includes(r.group)) && (!q || r.name.toLowerCase().includes(q)))
+  return sortSeries(list)
 })
 
 // ---- the hand-made order: press and hold a series to edit it, then 完成 saves ----
@@ -314,7 +331,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
   </header>
 
   <!-- while the order is edited the tabs and the search give way to the list -->
-  <PillTabs v-if="!tagName && !ordering" v-model="libTab" size="sm" class="mb-4" :options="[{ value: 'works', label: '作品' }, { value: 'series', label: '系列' }]" />
+  <PillTabs v-if="!ordering" v-model="libTab" size="sm" class="mb-4" :options="[{ value: 'works', label: '作品' }, { value: 'series', label: '系列' }]" />
   <div v-if="!ordering" class="mb-4 flex gap-2">
     <label class="input flex min-w-0 items-center gap-2">
       <Search :size="18" class="shrink-0 text-muted" />
@@ -324,7 +341,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
       <LayoutGrid v-if="view === 'timeline'" :size="18" />
       <List v-else :size="18" />
     </button>
-    <button v-if="!tagName && libTab === 'series'" class="icon-btn size-12 shrink-0 rounded-2xl" :aria-label="settings.s.seriesListView === 'grid' ? '改為列表' : '改為只顯示封面'" @click="settings.s.seriesListView = settings.s.seriesListView === 'grid' ? 'list' : 'grid'">
+    <button v-if="libTab === 'series'" class="icon-btn size-12 shrink-0 rounded-2xl" :aria-label="settings.s.seriesListView === 'grid' ? '改為列表' : '改為只顯示封面'" @click="settings.s.seriesListView = settings.s.seriesListView === 'grid' ? 'list' : 'grid'">
       <List v-if="settings.s.seriesListView === 'grid'" :size="18" />
       <LayoutGrid v-else :size="18" />
     </button>
@@ -334,7 +351,16 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
     </button>
   </div>
 
-  <SeriesList v-if="libTab === 'series' && !tagName" :rows="ordering ? editRows : seriesList" :searching="!!f.query.trim()" :editing="ordering" @edit="startOrdering" @order="draftIds = $event" />
+  <SeriesList
+    v-if="libTab === 'series'"
+    :rows="ordering ? editRows : tagName ? tagSeriesList : seriesList"
+    :searching="!!f.query.trim()"
+    :editing="ordering"
+    :sortable="!tagName"
+    :empty-text="tagName ? '這個標籤還沒有系列' : undefined"
+    @edit="startOrdering"
+    @order="draftIds = $event"
+  />
   <template v-else>
   <div v-if="data.ready && !data.works.length" class="flex min-h-[55dvh] flex-col items-center justify-center gap-5 px-6 pt-10 text-center">
     <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted"><GalleryVerticalEnd :size="26" /></span>

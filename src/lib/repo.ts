@@ -173,7 +173,9 @@ export async function removeRecord(id: string) {
 
 export async function createTag(name: string): Promise<string> {
   const id = uid()
-  await db.tags.put({ id, name, order: await db.tags.count(), updatedAt: now() })
+  const live = await db.tags.filter((t) => !t.deleted).toArray()
+  const order = live.reduce((m, t) => Math.max(m, t.order ?? -1), -1) + 1
+  await db.tags.put({ id, name, order, updatedAt: now() })
   return id
 }
 export async function createSeries(name: string): Promise<string> {
