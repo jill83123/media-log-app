@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-import { dayEnd, dayOf, formatDayLabel, formatHour, setRolloverHour, today } from '@/lib/date'
+import { dayEnd, dayOf, formatDayLabel, setRolloverHour, today } from '@/lib/date'
 import { useSettings } from './settings'
 import { useUi } from './ui'
 
