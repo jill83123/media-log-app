@@ -81,16 +81,16 @@ async function del() {
     <li
       v-for="r in shown"
       :key="r.id"
-      class="relative flex items-center pr-2 select-none [-webkit-touch-callout:none] first:rounded-t-2xl last:rounded-b-2xl"
+      class="relative flex items-center gap-1 py-1 pr-2 pl-4 select-none [-webkit-touch-callout:none] first:rounded-t-2xl last:rounded-b-2xl"
       :class="dragging === r.id && 'z-10 rounded-2xl bg-surface shadow-lg transition-none!'"
     >
       <RouterLink :to="`/?tag=${r.id}`" class="absolute inset-0 rounded-[inherit] transition active:bg-surface-2" :aria-label="r.name" draggable="false" />
-      <div class="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 py-3 pr-1 pl-4 text-left">
+      <div class="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 py-2 text-left">
         <span class="truncate">{{ r.name }}</span>
         <span class="shrink-0 text-xs text-muted">{{ r.count }}</span>
       </div>
-      <span class="relative inline-flex size-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted select-none active:cursor-grabbing" aria-label="拖動調整順序" role="button" @pointerdown.stop.prevent="startDrag($event, r.id)"><GripVertical :size="16" /></span>
-      <button class="relative inline-flex size-8 shrink-0 items-center justify-center text-muted transition active:scale-90" :aria-label="`編輯${r.name}`" title="編輯標籤" @click.stop="edit(r)"><Pencil :size="16" /></button>
+      <button class="relative inline-flex size-10 shrink-0 items-center justify-center text-ink transition active:scale-90" :aria-label="`編輯${r.name}`" title="編輯標籤" @click.stop="edit(r)"><Pencil :size="18" /></button>
+      <span class="relative inline-flex size-10 shrink-0 cursor-grab touch-none items-center justify-center text-muted select-none active:cursor-grabbing" aria-label="拖動調整順序" role="button" @pointerdown.stop.prevent="startDrag($event, r.id)"><GripVertical :size="18" /></span>
     </li>
   </TransitionGroup>
 

@@ -57,9 +57,9 @@ async function deleteLevel() {
   </PageHeader>
   <ul class="card mb-3 divide-y divide-line p-0">
     <li v-for="l in levels" :key="l.value">
-      <button class="flex w-full items-center gap-3 px-4 py-3 text-left" @click="edit(l.value)">
+      <button class="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left" @click="edit(l.value)">
         <span class="min-w-9 font-bold">{{ formatScore(l.score) }}</span>
-        <RatingStars :value="l.value" :size="12" />
+        <RatingStars :value="l.value" />
         <span class="min-w-0 flex-1 truncate text-sm">{{ l.name }}</span>
       </button>
     </li>
