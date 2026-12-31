@@ -9,20 +9,22 @@ import { useSync } from '@/stores/sync'
 import { useSettings } from '@/stores/settings'
 import { createTag, put, removeSeries } from '@/lib/repo'
 import NamePickSheet from '@/components/NamePickSheet.vue'
-import { statusLabel } from '@/lib/meta'
+import { statusLabel, STATUSES, typeLabel, workTypes } from '@/lib/meta'
+import { emptyFilter, filterCount, matches } from '@/lib/filter'
 import { formatFuzzy, today } from '@/lib/date'
 import { uid } from '@/lib/id'
 import type { SeriesReview, Work, WorkNote } from '@/db/types'
-import { formatRating } from '@/lib/ratings'
+import { formatRating, formatScore, mergeRatings } from '@/lib/ratings'
 import RatingStars from '@/components/RatingStars.vue'
 import RatingSheet from '@/components/RatingSheet.vue'
 import PillTabs from '@/components/PillTabs.vue'
 import NoteSheet from '@/components/NoteSheet.vue'
-import { ChevronDown, LayoutGrid, List, Pencil, Plus } from '@/lib/uiIcons'
+import { Check, ChevronDown, Filter, LayoutGrid, List, Pencil, Plus, Search } from '@/lib/uiIcons'
 import RatingBadge from '@/components/RatingBadge.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusPill from '@/components/StatusPill.vue'
 import WorkCover from '@/components/WorkCover.vue'
+import BottomSheet from '@/components/BottomSheet.vue'
 import { useLongPress, useReorder } from '@/lib/reorderAnim'
 
 const route = useRoute()
@@ -129,6 +131,54 @@ async function save() {
   // the first work's cover is the default, so it is not stored (the series keeps following it)
   const cover = coverDraft.value && coverDraft.value !== defaultCover.value ? coverDraft.value : undefined
   if (v !== series.value.name || cover !== (series.value.cover || undefined)) await put('series', JSON.parse(JSON.stringify({ ...series.value, name: v, cover })))
+}
+
+// ---- 加入現有作品 ----
+const addOpen = ref(false)
+const addFilterOpen = ref(false)
+/** picture grid by default, like the library's cover view */
+const addView = ref<'list' | 'grid'>('grid')
+const addFilter = ref(emptyFilter())
+const addPicked = ref<string[]>([])
+const addActive = computed(() => filterCount({ ...addFilter.value, query: '' }))
+const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((l) => l.score)])
+/** a work already in any series can't be added from here: it has to be moved out first */
+const hasSeries = (w: Work) => !!w.seriesId
+/** every existing work, filtered like the library */
+const addCandidates = computed(() =>
+  data.works
+    .filter((w) => matches({ work: w, record: data.latestRecord.get(w.id) }, addFilter.value, data.categories, undefined, data.tagIdsOf(w)))
+    // works already in a series can't be picked, so keep them at the bottom
+    .sort((a, b) => Number(hasSeries(a)) - Number(hasSeries(b)) || a.title.localeCompare(b.title)),
+)
+function toggle<T>(arr: T[], v: T) {
+  const i = arr.indexOf(v)
+  if (i >= 0) arr.splice(i, 1)
+  else arr.push(v)
+}
+function openAdd() {
+  if (!sync.guardEdit()) return
+  addFilter.value = emptyFilter()
+  addPicked.value = []
+  addOpen.value = true
+}
+function togglePick(id: string, inSeries: boolean) {
+  if (inSeries) return
+  addPicked.value = addPicked.value.includes(id) ? addPicked.value.filter((x) => x !== id) : [...addPicked.value, id]
+}
+const seriesNameOf = (w: Work) => data.series.find((s) => s.id === w.seriesId)?.name ?? '其他'
+async function addSelected() {
+  if (!series.value || !addPicked.value.length) return
+  const sid = series.value.id
+  const orders = data.works.filter((w) => w.seriesId === sid).map((w) => w.seriesOrder ?? -1)
+  let next = orders.length ? Math.max(...orders) + 1 : 0
+  const picked = new Set(addPicked.value)
+  for (const w of data.works) {
+    if (!picked.has(w.id)) continue
+    await put('works', JSON.parse(JSON.stringify({ ...w, seriesId: sid, seriesOrder: next++ })))
+  }
+  addOpen.value = false
+  addPicked.value = []
 }
 
 // ---- 心得: several, each with a date, newest first ----
@@ -277,6 +327,10 @@ async function del() {
       </ul>
     </div>
   </section>
+  <div v-if="series && tab === 'works'" class="mb-2 flex items-center justify-between gap-2 px-1 text-xs text-muted">
+    <span class="font-semibold">作品</span>
+    <button type="button" class="flex shrink-0 items-center gap-1" @click="openAdd"><Plus :size="13" />加入作品</button>
+  </div>
   <TransitionGroup v-show="tab === 'works'" ref="box" tag="ul" :name="dragging || settling ? 'reorder' : 'none'" class="relative" :class="view === 'grid' ? 'grid grid-cols-3 gap-x-3 gap-y-4' : 'space-y-2'">
     <li
       v-for="{ work, record } in shown"
@@ -311,6 +365,104 @@ async function del() {
   <RatingSheet v-model:open="ratingOpen" v-model="ratingDraft" />
   <NamePickSheet v-model:open="tagsOpen" v-model="tagsModel" title="系列標籤" hint="系列內的作品將會套用這些標籤" multiple :items="tagItems" :create="createTag" />
   <NoteSheet v-model:open="noteOpen" :note="noteDraft" :is-new="noteNew" @save="saveReview" @remove="removeReview" />
+  <BottomSheet v-model="addOpen" title="加入作品" hint="選擇現有作品，或新增一個作品">
+    <template #search>
+      <div class="flex gap-2 pt-1.5">
+        <label class="input flex min-w-0 items-center gap-2">
+          <Search :size="18" class="shrink-0 text-muted" />
+          <input v-model="addFilter.query" class="min-w-0 flex-1 bg-transparent outline-none" placeholder="搜尋標題、作者" />
+        </label>
+        <button type="button" class="icon-btn size-12 shrink-0 rounded-2xl" :aria-label="addView === 'grid' ? '改為列表' : '改為圖片'" @click="addView = addView === 'grid' ? 'list' : 'grid'">
+          <List v-if="addView === 'grid'" :size="18" />
+          <LayoutGrid v-else :size="18" />
+        </button>
+        <button type="button" class="icon-btn relative size-12 shrink-0 rounded-2xl" aria-label="篩選" @click="addFilterOpen = true">
+          <Filter :size="18" />
+          <span v-if="addActive" class="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-xs font-bold text-white">{{ addActive }}</span>
+        </button>
+      </div>
+    </template>
+    <p v-if="!addCandidates.length" class="empty-state [--empty-top:8rem]">{{ addFilter.query.trim() || addActive ? '找不到符合的作品' : '還沒有任何作品' }}</p>
+    <ul v-else-if="addView === 'grid'" class="grid grid-cols-3 gap-x-3 gap-y-4 pt-1.5 pb-1.5">
+      <li v-for="w in addCandidates" :key="w.id">
+        <button
+          type="button"
+          class="block w-full text-left transition active:scale-95 disabled:opacity-45"
+          :disabled="hasSeries(w)"
+          @click="togglePick(w.id, hasSeries(w))"
+        >
+          <div class="relative rounded-lg transition-shadow" :class="addPicked.includes(w.id) && 'ring-2 ring-primary ring-offset-2 ring-offset-bg'">
+            <WorkCover :src="w.cover" :title="w.title" class="aspect-[7/10] w-full" :class="w.cover && 'shadow-sm'" />
+            <span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-white backdrop-blur-sm">{{ statusLabel(data.latestRecord.get(w.id)?.status ?? 'todo') }}</span>
+          </div>
+          <p class="mt-1.5 line-clamp-2 text-xs leading-snug font-medium">{{ w.title }}</p>
+          <p v-if="w.seriesId" class="mt-0.5 truncate text-[10px] leading-tight text-muted">{{ seriesNameOf(w) }} 系列</p>
+        </button>
+      </li>
+    </ul>
+    <ul v-else class="card divide-y divide-line p-0">
+      <li v-for="w in addCandidates" :key="w.id">
+        <button
+          type="button"
+          class="flex w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-45"
+          :disabled="hasSeries(w)"
+          @click="togglePick(w.id, hasSeries(w))"
+        >
+          <WorkCover :src="w.cover" :title="w.title" :icon-size="13" class="h-[52px] w-[37px] shrink-0" />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-medium">{{ w.title }}</span>
+            <span class="block truncate text-xs text-muted">{{ typeLabel(w.type) }}<template v-if="w.seriesId"> · {{ seriesNameOf(w) }} 系列</template></span>
+          </span>
+          <Check v-if="addPicked.includes(w.id)" :size="18" class="shrink-0 text-primary" />
+        </button>
+      </li>
+    </ul>
+    <template #footer>
+      <div class="flex gap-3">
+        <RouterLink :to="{ path: '/work/new', query: { series: series?.id } }" class="btn btn-soft shrink-0 px-4"><Plus :size="16" />新增作品</RouterLink>
+        <button type="button" class="btn btn-primary min-w-0 flex-1 disabled:opacity-40" :disabled="!addPicked.length" @click="addSelected">加入{{ addPicked.length ? `（${addPicked.length}）` : '' }}</button>
+      </div>
+    </template>
+  </BottomSheet>
+  <BottomSheet v-model="addFilterOpen" high title="篩選" hint="只顯示符合的作品">
+    <div class="space-y-5">
+      <div>
+        <span class="label">類型</span>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="chip" :class="!addFilter.types.length && 'chip-on'" @click="addFilter.types = []">全部</button>
+          <button v-for="t in workTypes()" :key="t.value" type="button" class="chip" :class="addFilter.types.includes(t.value) && 'chip-on'" @click="toggle(addFilter.types, t.value)">{{ t.label }}</button>
+        </div>
+      </div>
+      <div>
+        <span class="label">狀態</span>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="chip" :class="!addFilter.statuses.length && 'chip-on'" @click="addFilter.statuses = []">全部</button>
+          <button v-for="s in STATUSES" :key="s.value" type="button" class="chip" :class="addFilter.statuses.includes(s.value) && 'chip-on'" @click="toggle(addFilter.statuses, s.value)">{{ s.label }}</button>
+        </div>
+      </div>
+      <div v-if="data.tagsByUse.length">
+        <span class="label">標籤（需全部符合）</span>
+        <div class="flex flex-wrap gap-2">
+          <button v-for="t in data.tagsByUse" :key="t.id" type="button" class="chip" :class="addFilter.tagIds.includes(t.id) && 'chip-on'" @click="toggle(addFilter.tagIds, t.id)">{{ t.name }}</button>
+        </div>
+      </div>
+      <div>
+        <span class="label">評分至少</span>
+        <div class="flex flex-wrap gap-2">
+          <template v-for="r in ratingSteps" :key="r">
+            <button type="button" class="chip" :class="!addFilter.unrated && addFilter.minRating === r && 'chip-on'" @click="((addFilter.minRating = r), (addFilter.unrated = false))">{{ r ? formatScore(r) : '不限' }}</button>
+            <button v-if="!r" type="button" class="chip" :class="addFilter.unrated && 'chip-on'" @click="((addFilter.unrated = true), (addFilter.minRating = 0))">未評分</button>
+          </template>
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <div class="grid grid-cols-[auto_1fr] gap-2">
+        <button type="button" class="btn btn-ghost" @click="addFilter = { ...emptyFilter(), query: addFilter.query }">清除</button>
+        <button type="button" class="btn btn-primary" @click="addFilterOpen = false">顯示 {{ addCandidates.length }} 筆</button>
+      </div>
+    </template>
+  </BottomSheet>
 
   <Teleport to="body">
     <Transition name="fade">

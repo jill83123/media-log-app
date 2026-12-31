@@ -71,7 +71,16 @@ onMounted(() => {
       form.value = { ...w, tagIds: [...w.tagIds] }
       progress.value = { ...(w.defaultProgress ?? emptyProgress(typeUnit(w.type))), current: 0 }
     }
-  } else progress.value = emptyProgress('集')
+  } else {
+    progress.value = emptyProgress('集')
+    // 從系列頁新增作品時，先帶入該系列並排到最後
+    const sid = typeof route.query.series === 'string' ? route.query.series : ''
+    if (sid && data.series.some((s) => s.id === sid)) {
+      const orders = data.works.filter((w) => w.seriesId === sid).map((w) => w.seriesOrder ?? -1)
+      form.value.seriesId = sid
+      form.value.seriesOrder = orders.length ? Math.max(...orders) + 1 : 0
+    }
+  }
 })
 
 function setType(t: WorkType) {
