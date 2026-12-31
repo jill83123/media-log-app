@@ -135,7 +135,7 @@ const yearChoices = computed(() => {
   if (f.value.year) all.add(f.value.year)
   return [...all].sort().reverse()
 })
-const tagChoices = computed(() => data.tagsByUse.filter((t) => f.value.tagIds.includes(t.id) || scopeWorks.value.some((w) => data.tagIdsOf(w).includes(t.id))))
+const tagChoices = computed(() => data.tagsByUse.filter((t) => t.id !== tagId.value && (f.value.tagIds.includes(t.id) || scopeWorks.value.some((w) => data.tagIdsOf(w).includes(t.id)))))
 /** what to order by, and the two ways of each (the first is 'down') */
 const WORK_SORTS = [
   { value: 'time', label: '時間', dirs: ['新到舊', '舊到新'] },
@@ -238,18 +238,8 @@ watch([() => settings.s.libraryType, libTab], () => (ordering.value = false))
 const seriesActive = computed(() => (sMinRating.value || sUnrated.value ? 1 : 0) + (sTagIds.value.length ? 1 : 0))
 /** tags that some series carries (and any already picked) */
 const sTagChoices = computed(() => data.tagsByUse.filter((t) => sTagIds.value.includes(t.id) || data.series.some((s) => s.tagIds?.includes(t.id))))
-/** the number on the filter button: the type is what the list is of, not a filter, so it is not counted */
-/** a tag's page lists each work once, whatever its rounds, with its best rating */
-const tagWorks = computed(() => {
-  const by = new Map<string, { work: Work; rating: number | null }>()
-  for (const x of rows.value) {
-    const cur = by.get(x.work.id) ?? { work: x.work, rating: null }
-    if (x.record?.rating != null) cur.rating = Math.max(cur.rating ?? 0, x.record.rating)
-    by.set(x.work.id, cur)
-  }
-  return [...by.values()]
-})
-const active = computed(() => filterCount({ ...f.value, types: [], tagIds: tagName.value ? [] : f.value.tagIds }))
+/** a tag's page: the works carrying it already come from f.tagIds[0]; extra tags narrow further. The tag itself is not counted */
+const active = computed(() => filterCount({ ...f.value, types: [], tagIds: tagId.value ? f.value.tagIds.filter((t) => t !== tagId.value) : f.value.tagIds }))
 
 /** timeline ⇄ grid; the button shows the layout it will switch to */
 const NEXT = { timeline: 'grid', grid: 'timeline' } as const
@@ -335,9 +325,9 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
   <div v-if="!ordering" class="mb-4 flex gap-2">
     <label class="input flex min-w-0 items-center gap-2">
       <Search :size="18" class="shrink-0 text-muted" />
-      <input v-model="f.query" class="min-w-0 flex-1 bg-transparent outline-none" :placeholder="tagName ? '搜尋標題' : '搜尋標題、作者'" />
+      <input v-model="f.query" class="min-w-0 flex-1 bg-transparent outline-none" placeholder="搜尋標題、作者" />
     </label>
-    <button v-if="!tagName && libTab === 'works'" class="icon-btn size-12 shrink-0 rounded-2xl" :aria-label="NEXT_LABEL[view]" @click="settings.s.libraryView = NEXT[view]">
+    <button v-if="libTab === 'works'" class="icon-btn size-12 shrink-0 rounded-2xl" :aria-label="NEXT_LABEL[view]" @click="settings.s.libraryView = NEXT[view]">
       <LayoutGrid v-if="view === 'timeline'" :size="18" />
       <List v-else :size="18" />
     </button>
@@ -345,7 +335,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
       <List v-if="settings.s.seriesListView === 'grid'" :size="18" />
       <LayoutGrid v-else :size="18" />
     </button>
-    <button v-if="!tagName" class="icon-btn relative size-12 shrink-0 rounded-2xl" aria-label="排序與篩選" @click="sheet = true">
+    <button v-if="libTab === 'works' || !tagName" class="icon-btn relative size-12 shrink-0 rounded-2xl" aria-label="排序與篩選" @click="sheet = true">
       <Filter :size="18" />
       <span v-if="libTab === 'series' ? seriesActive : active" class="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-xs font-bold text-white">{{ libTab === 'series' ? seriesActive : active }}</span>
     </button>
@@ -375,22 +365,8 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
   </div>
   <p v-else-if="data.ready && !rows.length" class="empty-state [--empty-top:14rem]">沒有符合的作品</p>
 
-  <!-- a tag's page: just the works, one row each, with the best rating -->
-  <ul v-if="tagName" class="space-y-2.5">
-    <li v-for="{ work: w, rating } in tagWorks" :key="w.id">
-      <RouterLink :to="`/work/${w.id}`" class="card flex h-[72px] items-center gap-3 overflow-hidden px-3">
-        <WorkCover :src="w.cover" :title="w.title" :icon-size="13" :thumb="37" class="h-[52px] w-[37px] shrink-0" />
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-sm leading-tight font-medium">{{ w.title }}</p>
-          <p v-if="w.creators" class="mt-px truncate text-xs leading-tight text-muted">{{ w.creators }}</p>
-        </div>
-        <RatingBadge v-if="rating != null" :value="rating" class="shrink-0 text-xs leading-none" />
-      </RouterLink>
-    </li>
-  </ul>
-
   <!-- timeline: grouped by month, each card says on which day; rounds in progress show their progress bar -->
-  <template v-else-if="view === 'timeline'">
+  <template v-if="view === 'timeline'">
     <div v-for="g in timeline" :key="g.month" class="mb-5">
       <h2 v-if="g.month !== FLAT" class="section-title">{{ g.month ? monthTitle(g.month) : '未填日期' }}</h2>
       <ul class="space-y-2.5">
@@ -478,7 +454,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
       </div>
     </div>
     <div v-else class="space-y-5">
-      <div v-if="!tagName">
+      <div>
         <div class="flex items-center justify-between">
           <span class="label">排序</span>
           <button class="mb-1.5 flex items-center gap-1 text-xs font-semibold text-primary" @click="settings.s.libraryDir = settings.s.libraryDir === 'down' ? 'up' : 'down'"><ArrowUpDown :size="13" />{{ workDirs[settings.s.libraryDir === 'down' ? 0 : 1] }}</button>
@@ -501,7 +477,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
           <button v-for="s in STATUSES" :key="s.value" class="chip" :class="f.statuses.includes(s.value) && 'chip-on'" @click="toggle(f.statuses, s.value)">{{ s.label }}</button>
         </div>
       </div>
-      <div v-if="tagChoices.length && !tagName">
+      <div v-if="tagChoices.length">
         <span class="label">標籤（需全部符合）</span>
         <div class="flex flex-wrap gap-2">
           <button v-for="t in tagChoices" :key="t.id" class="chip" :class="f.tagIds.includes(t.id) && 'chip-on'" @click="toggle(f.tagIds, t.id)">{{ t.name }}</button>
@@ -519,7 +495,7 @@ const ratingSteps = computed(() => [0, ...mergeRatings(settings.s.ratings).map((
     </div>
     <template #footer>
       <div class="grid grid-cols-[auto_1fr] gap-2">
-        <button class="btn btn-ghost" @click="libTab === 'series' && !tagName ? ((sMinRating = 0), (sUnrated = false), (sTagIds = [])) : (f = { ...emptyFilter(), types: f.types, query: f.query })">清除</button>
+        <button class="btn btn-ghost" @click="libTab === 'series' && !tagName ? ((sMinRating = 0), (sUnrated = false), (sTagIds = [])) : (f = { ...emptyFilter(), types: f.types, query: f.query, tagIds: tagId ? [tagId] : [] })">清除</button>
         <button class="btn btn-primary" @click="sheet = false">顯示 {{ libTab === 'series' && !tagName ? seriesList.length : rows.length }} 筆</button>
       </div>
     </template>
