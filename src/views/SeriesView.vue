@@ -90,7 +90,7 @@ const tagsModel = computed<string[]>({
     if (series.value) void put('series', JSON.parse(JSON.stringify({ ...series.value, tagIds: v })))
   },
 })
-const tagNames = computed(() => tagsModel.value.map((id) => data.tags.find((t) => t.id === id)?.name).filter(Boolean) as string[])
+const tags = computed(() => data.tags.filter((t) => tagsModel.value.includes(t.id)))
 
 /** the pencil opens one small dialog for the name and for deleting the series */
 const editOpen = ref(false)
@@ -276,10 +276,10 @@ async function del() {
         <p class="mb-0.5 text-xs font-semibold text-muted">系列</p>
         <h1 class="text-lg leading-snug font-bold">{{ series.name }}</h1>
         <button type="button" class="mt-1 flex items-center gap-1.5 text-sm font-semibold" :class="series.rating == null && 'text-xs font-normal text-muted'" @click="sync.guardEdit() && (ratingOpen = true)"><RatingStars :value="series.rating ?? null" :size="14" />{{ series.rating == null ? '點此評分' : formatRating(series.rating) }}</button>
-        <button type="button" class="mt-2 flex flex-wrap items-center gap-1.5 text-left" aria-label="設定系列標籤" @click="sync.guardEdit() && (tagsOpen = true)">
-          <span v-for="n in tagNames" :key="n" class="tag">{{ n }}</span>
-          <span v-if="!tagNames.length" class="text-xs text-muted">＋ 設定標籤</span>
-        </button>
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+          <RouterLink v-for="t in tags" :key="t.id" :to="{ path: '/', query: { tag: t.id } }" class="tag">{{ t.name }}</RouterLink>
+          <button type="button" class="flex items-center gap-0.5 text-xs text-muted transition active:scale-95" :class="tags.length ? 'p-0.5' : ''" aria-label="設定系列標籤" @click="sync.guardEdit() && (tagsOpen = true)"><Plus :size="12" /><span v-if="!tags.length">設定標籤</span></button>
+        </div>
       </div>
     </div>
     <PillTabs v-model="tab" size="sm" class="mb-4" :options="[{ value: 'works', label: `作品（${items.length}）` }, { value: 'review', label: reviewCount ? `心得（${reviewCount}）` : '心得' }]" />
