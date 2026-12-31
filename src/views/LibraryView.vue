@@ -259,8 +259,8 @@ const timeline = computed(() => {
   const dated = rows.value
     .map((x) => ({ ...x, key: keyOf(x.record) }))
     .sort((a, b) => (a.key === b.key ? 0 : !a.key ? 1 : !b.key ? -1 : (a.key < b.key ? 1 : -1) * (settings.s.libraryDir === 'down' ? 1 : -1)))
-  // a score or title order is one plain list, not months
-  if (settings.s.librarySort !== 'time') return [{ month: FLAT, items: rows.value.map((x) => ({ ...x, key: '' })) }]
+  // a score or title order is one plain list, not months; a tag's page is always one plain list
+  if (settings.s.librarySort !== 'time' || tagId.value) return [{ month: FLAT, items: rows.value.map((x) => ({ ...x, key: '' })) }]
   const out: { month: string; items: typeof dated }[] = []
   for (const x of dated) {
     const g = out[out.length - 1]
