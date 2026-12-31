@@ -6,7 +6,7 @@ import { lockScroll } from '@/lib/scrollLock'
 
 /** `high`: for a sheet opened from a small window, which would otherwise cover it */
 /** changing this (e.g. a filter inside the sheet) puts the list back at the top */
-const { fade = true, resetKey, stableHeight = false } = defineProps<{ title?: string; subtitle?: string; /** small print right under the title, inside the header */ hint?: string; fade?: boolean; high?: boolean; resetKey?: string | number; /** lock the scroll area's height to what it was when opened, so filtering inside does not resize the sheet */ stableHeight?: boolean }>()
+const { fade = false, resetKey, stableHeight = false } = defineProps<{ title?: string; subtitle?: string; /** small print right under the title, inside the header */ hint?: string; fade?: boolean; high?: boolean; resetKey?: string | number; /** lock the scroll area's height to what it was when opened, so filtering inside does not resize the sheet */ stableHeight?: boolean }>()
 const open = defineModel<boolean>({ required: true })
 
 /** the fades above and below the pinned bars only make sense while the list actually scrolls */
