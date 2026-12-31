@@ -8,7 +8,7 @@ import { creatorNames } from '@/lib/filter'
 import { fromToStart,progressLogParts, progressRatio, progressText, spikeLogIds, startToFrom, typeLabel } from '@/lib/meta'
 import { formatRating } from '@/lib/ratings'
 import { useCover } from '@/lib/covers'
-import { logProgress, logProgressChange, progressLogId, put, remove, removeProgressChanges, removeRecord, removeWorkProgressChanges, setProgress, startNewRound } from '@/lib/repo'
+import { createTag, logProgress, logProgressChange, progressLogId, put, remove, removeProgressChanges, removeRecord, removeWorkProgressChanges, setProgress, startNewRound } from '@/lib/repo'
 import { groupProgressChanges, type ProgressChangeGroup } from '@/lib/progressChanges'
 import { useData } from '@/stores/data'
 import { useUi } from '@/stores/ui'
@@ -27,6 +27,7 @@ import RecordSheet from '@/components/RecordSheet.vue'
 import StatusPill from '@/components/StatusPill.vue'
 import WorkCover from '@/components/WorkCover.vue'
 import PopupDialog from '@/components/PopupDialog.vue'
+import NamePickSheet from '@/components/NamePickSheet.vue'
 
 const route = useRoute()
 const data = useData()
@@ -51,6 +52,27 @@ const tags = computed(() => {
   return data.tags.filter((t) => ids.includes(t.id))
 })
 const series = computed(() => data.series.find((s) => s.id === work.value?.seriesId))
+/** 標籤 can be set right here, like on a series page */
+const tagsOpen = ref(false)
+/** picking a tag changes how much each tag is used, which would reshuffle the list under the finger: keep the order it had when the sheet opened */
+const frozenOrder = ref<string[]>([])
+watch(tagsOpen, (o) => {
+  if (o) frozenOrder.value = data.tagsByUse.map((t) => t.id)
+})
+const tagItems = computed(() => {
+  const rank = new Map(frozenOrder.value.map((id, i) => [id, i]))
+  const list = tagsOpen.value ? [...data.tags].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)) : data.tagsByUse
+  return list.map((t) => ({ id: t.id, name: t.name }))
+})
+const tagsModel = computed<string[]>({
+  get: () => work.value?.tagIds ?? [],
+  set: (v) => {
+    if (work.value) void put('works', JSON.parse(JSON.stringify({ ...work.value, tagIds: v })))
+  },
+})
+function openTags() {
+  if (guardEdit()) tagsOpen.value = true
+}
 const coverUrl = useCover(() => work.value?.cover)
 const coverOpen = ref(false)
 
@@ -384,8 +406,9 @@ async function clearChanges() {
           <template v-for="(n, i) in creators" :key="n"><span v-if="i">、</span><RouterLink :to="{ path: '/', query: { creator: n } }">{{ n }}</RouterLink></template>
         </p>
         <button v-if="scored" class="mt-1 flex items-center gap-1.5 text-sm font-semibold" :class="scored.rating == null && 'text-xs font-normal text-muted'" @click="rate(scored.id)"><RatingStars :value="scored.rating" :size="14" />{{ scored.rating == null ? '點此評分' : formatRating(scored.rating) }}</button>
-        <div class="mt-2 flex flex-wrap gap-1.5">
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
           <RouterLink v-for="t in tags" :key="t.id" :to="{ path: '/', query: { tag: t.id, type: work.type } }" class="tag">{{ t.name }}</RouterLink>
+          <button type="button" class="flex items-center gap-0.5 text-xs text-muted transition active:scale-95" :class="tags.length ? 'p-0.5' : ''" aria-label="設定標籤" @click="openTags"><Plus :size="12" /><span v-if="!tags.length">設定標籤</span></button>
         </div>
       </div>
     </div>
@@ -537,6 +560,7 @@ async function clearChanges() {
     </PopupDialog>
 
     <ProgressHistorySheet v-model:open="historyOpen" :changes="workChanges" :multi-round="rounds.length > 1" @remove="removeChange" @clear="clearChanges" />
+    <NamePickSheet v-model:open="tagsOpen" v-model="tagsModel" title="標籤" multiple :items="tagItems" :create="createTag" />
     <NoteSheet v-model:open="noteOpen" :note="noteDraft" :unit="noteUnit(noteDraft)" :is-new="noteNew" @save="saveNote" @remove="removeNote" />
     <RatingSheet v-model:open="ratingOpen" v-model="ratingDraft" />
     <RecordSheet v-if="rec" v-model:open="recordOpen" :record="rec" :removable="rounds.length > 1" @remove="removeRound" />
