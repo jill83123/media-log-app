@@ -45,7 +45,7 @@ UI 變更用 preview（`.claude/launch.json` 的 `dev`）驗證；`#/dev` 是元
 - `search.ts`：搜尋來源設定與呼叫 Worker（`searchWorks/fetchDetail/toWorkDraft/findExisting/sourcesFor`、`WORKER_URL`、`proxiedImage`；作者／製作的角色 `CREATOR_ROLES/rolesOf/defaultRoles/joinRoles`；manga/novel/book 可選來源相同但開關與順序各自保存；manga/novel/book 預設不開 Bangumi；自訂類型預設來源為空）。
 - `covers.ts`：封面解析（網址／本機／`drive:<id>` 下載）`useCover`；`image.ts` 壓縮上傳圖；`imageGc.ts` 清掉沒人引用的本機圖。
 - `reminders.ts` 算提醒時段；`push.ts` 瀏覽器端推播＋呼叫 Worker。
-- `themes.ts` 主題色；`chinese.ts` 簡→繁（opencc 延遲載入）；`updater.ts` PWA 更新提示；`demo.ts` 示範資料（DevView 用）。
+- `themes.ts` 主題色；`chinese.ts` 簡→繁（opencc 延遲載入）；`updater.ts` PWA 更新提示（每 5 分鐘／回到前景／恢復連線檢查，`updateSchedule.ts` 檢查間隔規則）；`demo.ts` 示範資料（DevView 用）。
 - UI 小工具：`uiIcons.ts`（lucide 圖示統一匯出，新圖示加在這）、`dragScroll.ts`（v-drag-scroll）、`reorderAnim.ts`（排序動畫/拖曳）、`scrollLock.ts`、`id.ts`（`uid/shuffle`）。
 - `google/`：`gis.ts` 授權碼流程與 token（經 Worker）；`drive.ts` Drive appdata REST；`syncEngine.ts` `runSync`、備份/還原/匯出；`merge.ts` 以 updatedAt 逐列合併＋墓碑清理。
 
